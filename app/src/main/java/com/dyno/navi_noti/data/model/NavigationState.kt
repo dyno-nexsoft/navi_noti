@@ -15,4 +15,9 @@ enum class NavigationState(@get:StringRes val titleRes: Int) {
     /// Kiểm tra xem trạng thái hiện tại có đang hiển thị thông báo hay không
     val shouldShowNotification: Boolean
         get() = this == NAVIGATING || this == APPROACHING || this == WAITING
+
+    /// Bước đang hiển thị trên đồng hồ. Bước "đã đến nơi" chuyển trạng thái sang COMPLETED nhưng
+    /// notification vẫn còn cho tới khi Maps gỡ, nên vẫn phải hiển thị trong app.
+    fun visibleStep(step: NavigationStep?): NavigationStep? =
+        step?.takeIf { shouldShowNotification || it.isDestination }
 }

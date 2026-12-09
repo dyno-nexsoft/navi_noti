@@ -101,7 +101,9 @@ class NavigationNotificationManager(private val context: Context) {
             .setSubText(step.eta?.takeIf { preferences.showEta.value })
             .addAction(muteAction(notificationContext))
             .setOngoing(true)
-            .setOnlyAlertOnce(true)
+            // Không dùng setOnlyAlertOnce(true): notification luôn đang hiển thị (cùng ID) nên cờ này
+            // chặn mọi lần rung 100 m / 30 m / đến nơi. Việc im lặng giữa các mốc do setSilent quyết định.
+            .setOnlyAlertOnce(false)
             .setSilent(silent)
             .build()
 

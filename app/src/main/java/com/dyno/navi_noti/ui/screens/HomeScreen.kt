@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -69,7 +70,8 @@ fun HomeScreen(
     val isTripMuted by viewModel.isTripMuted.collectAsState()
     val customAlertSettings by viewModel.customAlertSettings.collectAsState()
     val context = LocalContext.current
-    val hingeWidth = rememberVerticalHingeWidth(context)
+    // LocalContext có thể là context đổi ngôn ngữ (không phải Activity); context của View luôn là Activity
+    val hingeWidth = rememberVerticalHingeWidth(LocalView.current.context)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val compactHeight = maxHeight < 480.dp
