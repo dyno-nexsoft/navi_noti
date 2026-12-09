@@ -70,7 +70,7 @@ fun JourneyCard(
     onStartSimulation: () -> Unit,
     onStopSimulation: () -> Unit
 ) {
-    val activeStep = step?.takeIf { state.shouldShowNotification }
+    val activeStep = state.visibleStep(step)
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),

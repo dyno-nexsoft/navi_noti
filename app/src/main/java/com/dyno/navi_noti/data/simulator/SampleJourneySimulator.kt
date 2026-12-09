@@ -117,12 +117,15 @@ class SampleJourneySimulator(private val context: Context) {
     }
 
     /// Tạm dừng hoặc kết thúc giả lập và gỡ bỏ thông báo ngay tức thì
+    /// Chỉ dọn trạng thái khi đang chạy thử: ViewModel gọi hàm này khi bị huỷ, lúc đó Maps có thể
+    /// đang dẫn đường thật và không được đưa trạng thái về IDLE.
     fun stopSimulation() {
+        val wasRunning = simulationJob?.isActive == true || NavigationRepository.isSimulatorRunning.value
         simulationJob?.cancel()
         simulationJob = null
         notificationManager?.dismissNotification()
         notificationManager = null
-        NavigationRepository.setState(NavigationState.IDLE)
+        if (wasRunning) NavigationRepository.setState(NavigationState.IDLE)
         NavigationRepository.setSimulatorRunning(false)
     }
 }
