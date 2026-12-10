@@ -88,7 +88,17 @@ internal class NavigationAlertPolicy(
 
         val previousDistance = lastDistanceMeters
         if (distance != null) lastDistanceMeters = distance
-        val milestone = distance?.let { distanceMilestone(it, previousDistance) }
+        val milestone = when {
+            distance != null -> distanceMilestone(distance, previousDistance)
+            // Maps 26.49 bỏ số mét khi còn khoảng 50 m ("60 m · Rẽ phải" rồi "Rẽ phải"): cùng chỗ rẽ mà mất
+            // khoảng cách sau khi đã dưới 100 m nghĩa là đã tới sát chỗ rẽ
+            previousDistance != null && previousDistance <= NEAR_TURN_DISTANCE_METERS && !alerted30Meters -> {
+                alerted30Meters = true
+                alerted100Meters = true
+                Milestone.NEAR
+            }
+            else -> null
+        }
         return listOfNotNull(milestone, turnPoint)
     }
 

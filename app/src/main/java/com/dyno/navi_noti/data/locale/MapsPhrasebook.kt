@@ -36,6 +36,9 @@ object MapsPhrasebook {
             "Rẽ chếch sang phải vào" to "Rẽ chếch sang phải",
             "Đi chếch sang trái vào" to "Rẽ chếch sang trái",
             "Đi chếch sang phải vào" to "Rẽ chếch sang phải",
+            // Maps 26.49: "Chếch sang phải vào Phạm Ngũ Lão"
+            "Chếch sang trái vào" to "Rẽ chếch sang trái",
+            "Chếch sang phải vào" to "Rẽ chếch sang phải",
             "Rẽ gắt sang trái vào" to "Rẽ gắt sang trái",
             "Rẽ gắt sang phải vào" to "Rẽ gắt sang phải",
             "Quay đầu tại" to "Quay đầu",
@@ -46,14 +49,23 @@ object MapsPhrasebook {
             "Đi tiếp trên" to "Đi thẳng",
             "Đi thẳng trên" to "Đi thẳng",
             "Đi về hướng" to "Đi thẳng",
+            // Maps 26.49 qua vòng xoay có tên: "Tại Công Trường Quách Thị Trang, tiếp tục vào Trần Hưng Đạo"
+            "Tiếp tục vào" to "Đi thẳng",
             "Nhập làn vào" to "Nhập làn",
+            // Maps 26.49 chèn địa danh: "Rẽ trái sau <địa danh> (ở bên trái) vào Võ Văn Tần"
+            "Rẽ trái" to "Rẽ trái",
+            "Rẽ phải" to "Rẽ phải",
+            // Bước đầu chuyến đi: "Hướng về Nguyễn Du". Đặt sau các tiền tố rẽ vì được tìm ở bất kỳ vị trí nào
+            "Hướng về" to "Đi thẳng",
             "Đã đến nơi" to "Đã đến nơi",
             "Bạn đã đến" to "Đã đến nơi"
         ),
         exitPatterns = listOf("""Đi theo lối ra(?:\s+thứ\s+\d+)?"""),
-        ontoWords = listOf("vào"),
+        // "Đi về hướng Tây Nam lên Đ. Hàn Thuyên": "lên" nối hướng đi với tên đường
+        ontoWords = listOf("vào", "lên"),
         towardPrefixes = listOf("về phía", "hướng về"),
-        arrivalPhrases = listOf("đã đến nơi", "bạn đã đến", "đến đích", "đã tới nơi"),
+        // Maps 26.49 kết thúc chuyến bằng "Đang đến" + "<địa chỉ>" và giữ nguyên notification đó
+        arrivalPhrases = listOf("đã đến nơi", "bạn đã đến", "đến đích", "đã tới nơi", "đang đến"),
         destinationMarkers = listOf("đến", "đích", "tại"),
         maneuverKeywords = mapOf(
             ManeuverType.DESTINATION to listOf("đến nơi", "đích"),
@@ -93,6 +105,10 @@ object MapsPhrasebook {
             "Head north on" to "Continue straight",
             "Head east on" to "Continue straight",
             "Head west on" to "Continue straight",
+            "Head northeast on" to "Continue straight",
+            "Head northwest on" to "Continue straight",
+            "Head southeast on" to "Continue straight",
+            "Head southwest on" to "Continue straight",
             // Bước đầu chuyến đi trong Maps 26.49: "Head toward Lê Thánh Tôn"
             "Head toward" to "Continue straight",
             "Merge onto" to "Merge",
@@ -103,7 +119,9 @@ object MapsPhrasebook {
         ontoWords = listOf("onto"),
         towardPrefixes = listOf("toward", "towards"),
         arrivalPhrases = emptyList(),
-        arrivalWords = listOf("arrived", "you've arrived", "you arrived", "destination reached"),
+        // Maps 26.49 kết thúc chuyến bằng "Arriving" + "at <địa chỉ>" và giữ nguyên notification đó,
+        // không bao giờ chuyển sang "You have arrived"
+        arrivalWords = listOf("arrived", "you've arrived", "you arrived", "destination reached", "arriving"),
         destinationMarkers = listOf("at"),
         maneuverKeywords = mapOf(
             ManeuverType.DESTINATION to listOf("arrived", "destination"),
@@ -160,6 +178,13 @@ object MapsPhrasebook {
         "(" + languages.flatMap { it.exitPatterns }.joinToString("|") + ")" +
             """(?:\s+(?:""" + languages.flatMap { it.ontoWords }.joinToString("|") { Regex.escape(it) } +
             """)\s+(.+))?""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /// Từ nối đứng ngay trước tên đường ("onto", "vào"). Maps 26.49 chèn địa danh trước nó:
+    /// "Turn left after <địa danh> (on the left) onto Võ Văn Tần" nên tên đường là phần sau từ nối cuối cùng.
+    val ontoRegex: Regex = Regex(
+        """(?:^|\s)(?:""" + languages.flatMap { it.ontoWords }.joinToString("|") { Regex.escape(it) } + """)\s+""",
         RegexOption.IGNORE_CASE
     )
 
