@@ -9,7 +9,16 @@ import kotlin.math.atan2
 /// góc nghiêng của phần đó phân biệt rẽ thường / chếch / gắt / quay đầu.
 object ManeuverIconAnalyzer {
 
+    /// Mũi tên Maps luôn có lề trống quanh nét vẽ. Icon nét tràn ra cả bốn góc là khung/huy hiệu
+    /// (ví dụ chấm vị trí tròn của Live Update trong Maps 26.49), không mang hướng rẽ nên phải bỏ qua,
+    /// kể cả khi học vào bộ nhớ: nó giống hệt nhau ở mọi bước.
+    fun isArrowCandidate(mask: IconMask): Boolean {
+        val corners = listOf(0 to 0, mask.width - 1 to 0, 0 to mask.height - 1, mask.width - 1 to mask.height - 1)
+        return corners.none { (x, y) -> mask[x, y] }
+    }
+
     fun classify(mask: IconMask): ManeuverType? {
+        if (!isArrowCandidate(mask)) return null
         val box = boundingBox(mask) ?: return null
         if (mask.filledCount * 50 < mask.width * mask.height) return null
         val outside = reachableBackground(mask)

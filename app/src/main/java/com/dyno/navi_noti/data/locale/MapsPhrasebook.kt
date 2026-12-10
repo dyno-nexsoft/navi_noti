@@ -93,6 +93,8 @@ object MapsPhrasebook {
             "Head north on" to "Continue straight",
             "Head east on" to "Continue straight",
             "Head west on" to "Continue straight",
+            // Bước đầu chuyến đi trong Maps 26.49: "Head toward Lê Thánh Tôn"
+            "Head toward" to "Continue straight",
             "Merge onto" to "Merge",
             "You have arrived" to "Arrived",
             "Arrived at" to "Arrived"

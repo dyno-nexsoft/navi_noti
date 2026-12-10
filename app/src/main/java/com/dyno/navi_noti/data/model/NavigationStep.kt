@@ -74,6 +74,8 @@ data class NavigationStep(
                 context.getString(R.string.content_approaching, cleanStreet)
             isApproaching -> context.getString(R.string.content_approaching_no_street)
             cleanStreet != null -> cleanStreet
+            // action có thể là tên thao tác tiếng Việt mặc định; dùng chuỗi theo ngôn ngữ app
+            hasAction -> formatTitle(context)
             else -> action
         }
     }

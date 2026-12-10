@@ -72,3 +72,11 @@ text: Sharp right onto Pine St
 expect.maneuver: SHARP_RIGHT
 expect.street: Pine St
 ---
+# Maps 26.49 · Android 17 Live Update (ProgressStyle) · bước đầu không có text, mũi tên ở large icon
+title: Head toward Lê Thánh Tôn
+subText: Arrive 2:13 PM
+icon: STRAIGHT
+expect.maneuver: STRAIGHT
+expect.street: Lê Thánh Tôn
+expect.destination: false
+---

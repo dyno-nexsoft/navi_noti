@@ -10,7 +10,8 @@ import android.util.Log
 import com.dyno.navi_noti.data.model.ManeuverType
 
 /// Đọc hướng rẽ từ các icon trong notification Google Maps.
-/// Mũi tên nằm ở large icon (đã kiểm chứng với Maps trên Android 16) và progress tracker icon của Live Update.
+/// Mũi tên nằm ở large icon (đã kiểm chứng với Maps trên Android 16 và Maps 26.49 trên Android 17);
+/// progress tracker icon của Live Update chỉ được dùng khi nó thực sự có hình mũi tên.
 /// Small icon là logo Maps cố định nên bỏ qua: học nó sẽ gán mọi bước thành một hướng.
 class ManeuverIconReader(private val context: Context) {
 
@@ -25,10 +26,11 @@ class ManeuverIconReader(private val context: Context) {
         private set
 
     fun read(notification: Notification): IconReading {
-        val icons = collectIcons(notification)
-        lastArrowBitmap = icons.firstOrNull()?.bitmap
-        val masks = icons.map { it.source to it.toMask() }
-        return IconReading(masks)
+        val arrows = collectIcons(notification)
+            .map { it to it.toMask() }
+            .filter { (_, mask) -> ManeuverIconAnalyzer.isArrowCandidate(mask) }
+        lastArrowBitmap = arrows.firstOrNull()?.first?.bitmap
+        return IconReading(arrows.map { (icon, mask) -> icon.source to mask })
     }
 
     /// Học từ notification có hướng rẽ ghi rõ bằng chữ
@@ -60,9 +62,10 @@ class ManeuverIconReader(private val context: Context) {
 
     private fun collectIcons(notification: Notification): List<SourceIcon> {
         val extras = notification.extras ?: Bundle.EMPTY
+        // Large icon trước: Maps 26.49 để mũi tên ở đây, còn tracker icon là chấm vị trí cố định
         return listOfNotNull(
-            loadIcon(extras.iconOrBitmap(EXTRA_PROGRESS_TRACKER_ICON), IconSource.TRACKER),
-            loadIcon(notification.getLargeIcon() ?: extras.iconOrBitmap(Notification.EXTRA_LARGE_ICON), IconSource.LARGE)
+            loadIcon(notification.getLargeIcon() ?: extras.iconOrBitmap(Notification.EXTRA_LARGE_ICON), IconSource.LARGE),
+            loadIcon(extras.iconOrBitmap(EXTRA_PROGRESS_TRACKER_ICON), IconSource.TRACKER)
         )
     }
 
