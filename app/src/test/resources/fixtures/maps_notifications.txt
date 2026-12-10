@@ -1,0 +1,74 @@
+# Fixture notification Google Maps: mỗi khối là một notification, kết thúc bằng dòng ---
+# Định dạng giống hệt log chẩn đoán trong app (Cài đặt > Chẩn đoán > Chia sẻ log), nên có thể dán
+# log thật của người dùng vào đây rồi sửa các dòng expect.* cho đúng để thành test hồi quy.
+# Khoá: title, text, subText, extra (lặp được), icon (hướng đọc từ icon), expect.maneuver/action/
+# distance/street/destination. Chỉ các expect.* có mặt mới được kiểm tra.
+---
+# Tiếng Việt · rẽ có tên đường
+title: 250 m
+text: Rẽ trái vào Đường Nguyễn Huệ
+expect.maneuver: TURN_LEFT
+expect.action: Rẽ trái
+expect.distance: 250 m
+expect.street: Đường Nguyễn Huệ
+expect.destination: false
+---
+# Tiếng Việt · Maps để hướng rẽ ở dòng phụ, tiêu đề là đi thẳng
+title: Đi thẳng
+text: 30 m · P. Ngọc Hà
+extra: Rẽ phải
+expect.maneuver: TURN_RIGHT
+expect.street: P. Ngọc Hà
+---
+# Tiếng Việt · vòng xoay có số lối ra
+title: 300 m
+text: Đi theo lối ra thứ 2 vào Vòng xoay Dân Chủ
+expect.maneuver: ROUNDABOUT
+expect.action: Đi theo lối ra thứ 2
+expect.street: Vòng xoay Dân Chủ
+---
+# Tiếng Việt · đến nơi
+title: Bạn đã đến nơi
+text: Điểm đến của bạn ở bên phải
+expect.maneuver: DESTINATION
+expect.destination: true
+---
+# Android 16 Live Update · chỉ có khoảng cách + tên đường, hướng lấy từ icon
+title: 200 m
+text: về phía Đường Nguyễn Huệ
+icon: TURN_LEFT
+expect.maneuver: TURN_LEFT
+expect.street: Đường Nguyễn Huệ
+---
+# Android 16 Live Update · tại điểm rẽ tiêu đề trống, quãng đường trong ETA là của cả chuyến
+text: toward Lê Duẩn
+subText: 1 min · 190 m · 11:36 PM ETA
+icon: STRAIGHT
+expect.street: Lê Duẩn
+---
+# English · turn with street, imperial units
+title: In 500 ft
+text: Turn left onto Market Street
+expect.maneuver: TURN_LEFT
+expect.action: Turn left
+expect.distance: 500 ft
+expect.street: Market Street
+---
+# English · turn without street must not borrow the ETA line
+title: 1.6 km
+text: Turn right
+subText: 6 min · 2.1 km · 11:56 PM ETA
+expect.maneuver: TURN_RIGHT
+expect.distance: 1.6 km
+---
+# English · arrival only in subText
+title: Ho Chi Minh's Mausoleum
+subText: Destination reached
+expect.destination: true
+---
+# English · sharp turn
+title: In 300 ft
+text: Sharp right onto Pine St
+expect.maneuver: SHARP_RIGHT
+expect.street: Pine St
+---

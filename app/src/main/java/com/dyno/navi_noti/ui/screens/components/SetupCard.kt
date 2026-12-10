@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
@@ -14,29 +15,44 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dyno.navi_noti.R
 
-/// Checklist các quyền bắt buộc; khi đủ chỉ còn một dòng xác nhận gọn
-@Composable
-fun SetupCard(
-    isListenerGranted: Boolean,
-    isPostGranted: Boolean,
-    onOpenListenerSettings: () -> Unit,
-    onOpenNotificationSettings: () -> Unit
+/// Trạng thái thiết lập gom lại để SetupCard không phải nhận một loạt cờ rời
+data class SetupStatus(
+    val isListenerGranted: Boolean,
+    val isPostGranted: Boolean,
+    /// Đã cấp quyền nhưng listener không chạy một lúc (bị hệ thống/OEM tắt)
+    val isListenerStalled: Boolean,
+    val isBatteryUnrestricted: Boolean
 ) {
-    val ready = isListenerGranted && isPostGranted
+    val ready: Boolean get() = isListenerGranted && isPostGranted && !isListenerStalled
+}
+
+data class SetupActions(
+    val onRequestListenerAccess: () -> Unit,
+    val onOpenNotificationSettings: () -> Unit,
+    val onOpenBatterySettings: () -> Unit,
+    val onOpenBackgroundGuide: () -> Unit
+)
+
+/// Checklist quyền bắt buộc và khuyến nghị chạy nền; khi đủ chỉ còn một dòng xác nhận gọn
+@Composable
+fun SetupCard(status: SetupStatus, actions: SetupActions, oemHint: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (ready) MaterialTheme.colorScheme.secondaryContainer
+            containerColor = if (status.ready) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.errorContainer
         )
     ) {
@@ -44,33 +60,61 @@ fun SetupCard(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (ready) {
-                SetupRow(
-                    done = true,
-                    title = stringResource(R.string.setup_ready),
-                    description = null,
-                    onAction = null
-                )
-                return@Column
+            if (status.ready) {
+                SetupRow(done = true, title = stringResource(R.string.setup_ready))
+            } else {
+                RequiredRows(status, actions)
             }
-            Text(
-                text = stringResource(R.string.setup_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            SetupRow(
-                done = isListenerGranted,
-                title = stringResource(R.string.setup_listener_title),
-                description = stringResource(R.string.setup_listener_desc),
-                onAction = onOpenListenerSettings
-            )
-            SetupRow(
-                done = isPostGranted,
-                title = stringResource(R.string.setup_post_title),
-                description = stringResource(R.string.setup_post_desc),
-                onAction = onOpenNotificationSettings
-            )
+            if (!status.isBatteryUnrestricted) {
+                BackgroundRow(oemHint, actions)
+            }
         }
+    }
+}
+
+@Composable
+private fun RequiredRows(status: SetupStatus, actions: SetupActions) {
+    Text(
+        text = stringResource(R.string.setup_title),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold
+    )
+    if (status.isListenerStalled) {
+        SetupRow(
+            done = false,
+            title = stringResource(R.string.setup_stalled_title),
+            description = stringResource(R.string.setup_stalled_desc),
+            onAction = actions.onRequestListenerAccess
+        )
+    } else {
+        SetupRow(
+            done = status.isListenerGranted,
+            title = stringResource(R.string.setup_listener_title),
+            description = stringResource(R.string.setup_listener_desc) +
+                if (status.isListenerGranted) "" else "\n" + stringResource(R.string.setup_restricted_hint),
+            onAction = actions.onRequestListenerAccess
+        )
+    }
+    SetupRow(
+        done = status.isPostGranted,
+        title = stringResource(R.string.setup_post_title),
+        description = stringResource(R.string.setup_post_desc),
+        onAction = actions.onOpenNotificationSettings
+    )
+}
+
+@Composable
+private fun BackgroundRow(oemHint: String, actions: SetupActions) {
+    SetupRow(
+        done = false,
+        icon = Icons.Outlined.BatteryAlert,
+        title = stringResource(R.string.setup_background_title),
+        description = stringResource(R.string.setup_background_desc) + "\n" + oemHint,
+        onAction = actions.onOpenBatterySettings,
+        secondary = true
+    )
+    TextButton(onClick = actions.onOpenBackgroundGuide) {
+        Text(stringResource(R.string.setup_background_more))
     }
 }
 
@@ -78,17 +122,23 @@ fun SetupCard(
 private fun SetupRow(
     done: Boolean,
     title: String,
-    description: String?,
-    onAction: (() -> Unit)?
+    description: String? = null,
+    onAction: (() -> Unit)? = null,
+    icon: ImageVector? = null,
+    secondary: Boolean = false
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = if (done) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
+            imageVector = icon ?: if (done) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
             contentDescription = null,
-            tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+            tint = when {
+                done -> MaterialTheme.colorScheme.primary
+                secondary -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.error
+            }
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -105,7 +155,12 @@ private fun SetupRow(
             }
         }
         if (!done && onAction != null) {
-            Button(onClick = onAction) { Text(stringResource(R.string.setup_open_btn)) }
+            val label = stringResource(R.string.setup_open_btn)
+            if (secondary) {
+                OutlinedButton(onClick = onAction) { Text(label) }
+            } else {
+                Button(onClick = onAction) { Text(label) }
+            }
         }
     }
 }

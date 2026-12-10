@@ -6,8 +6,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/// Kho lưu trữ tập trung chia sẻ trạng thái điều hướng giữa Service, Simulator và UI
-object NavigationRepository {
+/// Trạng thái điều hướng dùng chung giữa Service, Simulator và UI. Một instance duy nhất do AppContainer giữ.
+/// [initialMuted] và [onMutedChanged] cho phép giữ "Im lặng chuyến này" qua lần tiến trình bị hệ thống kill.
+class NavigationRepository(
+    initialMuted: Boolean = false,
+    private val onMutedChanged: (Boolean) -> Unit = {}
+) {
 
     private val _currentState = MutableStateFlow(NavigationState.IDLE)
     val currentState: StateFlow<NavigationState> = _currentState.asStateFlow()
@@ -21,35 +25,34 @@ object NavigationRepository {
     private val _isSimulatorRunning = MutableStateFlow(false)
     val isSimulatorRunning: StateFlow<Boolean> = _isSimulatorRunning.asStateFlow()
 
-    /// Cập nhật bước điều hướng hiện tại và tự động suy luận trạng thái tương ứng
-    fun updateStep(step: NavigationStep?) {
-        _currentStep.value = step
-        if (step == null) {
-            _currentState.value = NavigationState.IDLE
-        } else {
-            _currentState.value = when {
-                step.isDestination -> NavigationState.COMPLETED
-                step.isWaiting -> NavigationState.WAITING
-                step.isApproaching -> NavigationState.APPROACHING
-                else -> NavigationState.NAVIGATING
-            }
-        }
-    }
-
-    private val _isTripMuted = MutableStateFlow(false)
+    private val _isTripMuted = MutableStateFlow(initialMuted)
     /// Người dùng bấm "Im lặng chuyến này": vẫn cập nhật nội dung nhưng không rung tới hết chuyến
     val isTripMuted: StateFlow<Boolean> = _isTripMuted.asStateFlow()
 
-    fun setTripMuted(muted: Boolean) {
-        _isTripMuted.value = muted
+    /// Cập nhật bước điều hướng hiện tại và tự động suy luận trạng thái tương ứng
+    fun updateStep(step: NavigationStep?) {
+        _currentStep.value = step
+        _currentState.value = when {
+            step == null -> NavigationState.IDLE
+            step.isDestination -> NavigationState.COMPLETED
+            step.isWaiting -> NavigationState.WAITING
+            step.isApproaching -> NavigationState.APPROACHING
+            else -> NavigationState.NAVIGATING
+        }
     }
 
-    /// Cập nhật rõ ràng trạng thái điều hướng
+    fun setTripMuted(muted: Boolean) {
+        if (_isTripMuted.value == muted) return
+        _isTripMuted.value = muted
+        onMutedChanged(muted)
+    }
+
+    /// Cập nhật rõ ràng trạng thái điều hướng; kết thúc chuyến thì xoá bước cũ và bỏ im lặng
     fun setState(state: NavigationState) {
         _currentState.value = state
         if (state == NavigationState.COMPLETED || state == NavigationState.PAUSED || state == NavigationState.IDLE) {
             _currentStep.value = null
-            _isTripMuted.value = false
+            setTripMuted(false)
         }
     }
 

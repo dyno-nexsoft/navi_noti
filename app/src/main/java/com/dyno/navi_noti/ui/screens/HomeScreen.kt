@@ -1,10 +1,5 @@
 package com.dyno.navi_noti.ui.screens
 
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,30 +20,29 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.window.layout.FoldingFeature
-import androidx.window.layout.WindowInfoTracker
 import com.dyno.navi_noti.R
-import com.dyno.navi_noti.service.GoogleMapsNotificationListenerService
 import com.dyno.navi_noti.ui.MainViewModel
 import com.dyno.navi_noti.ui.screens.components.AlertCard
+import com.dyno.navi_noti.ui.screens.components.DiagnosticsCard
 import com.dyno.navi_noti.ui.screens.components.GuideCard
 import com.dyno.navi_noti.ui.screens.components.JourneyCard
+import com.dyno.navi_noti.ui.screens.components.ListenerDisclosureDialog
 import com.dyno.navi_noti.ui.screens.components.SettingsCard
+import com.dyno.navi_noti.ui.screens.components.SetupActions
 import com.dyno.navi_noti.ui.screens.components.SetupCard
+import com.dyno.navi_noti.ui.screens.components.SetupStatus
 import com.dyno.navi_noti.util.withAppLanguage
-import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,7 +63,23 @@ fun HomeScreen(
     val showEta by viewModel.showEta.collectAsState()
     val isTripMuted by viewModel.isTripMuted.collectAsState()
     val customAlertSettings by viewModel.customAlertSettings.collectAsState()
+    val isServiceConnected by viewModel.isServiceConnected.collectAsState()
+    val isBatteryUnrestricted by viewModel.isBatteryUnrestricted.collectAsState()
+    val diagnosticsEnabled by viewModel.diagnosticsEnabled.collectAsState()
+    val diagnosticsCount by viewModel.diagnosticsCount.collectAsState()
     val context = LocalContext.current
+    var showDisclosure by remember { mutableStateOf(false) }
+    val isListenerStalled = rememberListenerStalled(isListenerGranted, isServiceConnected)
+
+    if (showDisclosure) {
+        ListenerDisclosureDialog(
+            onAccept = {
+                showDisclosure = false
+                context.openListenerSettings()
+            },
+            onDecline = { showDisclosure = false }
+        )
+    }
     // LocalContext có thể là context đổi ngôn ngữ (không phải Activity); context của View luôn là Activity
     val hingeWidth = rememberVerticalHingeWidth(LocalView.current.context)
 
@@ -91,7 +101,13 @@ fun HomeScreen(
                 val compactCards = narrow || compactHeight
                 val spacing = if (compactHeight) 12.dp else 16.dp
                 val localizedContext = context.withAppLanguage(appLanguage)
-                val setupReady = isListenerGranted && isPostGranted
+                val setupStatus = SetupStatus(
+                    isListenerGranted = isListenerGranted,
+                    isPostGranted = isPostGranted,
+                    isListenerStalled = isListenerStalled,
+                    isBatteryUnrestricted = isBatteryUnrestricted
+                )
+                val setupReady = setupStatus.ready
 
                 val journey: @Composable () -> Unit = {
                     JourneyCard(
@@ -111,10 +127,17 @@ fun HomeScreen(
                 }
                 val setup: @Composable () -> Unit = {
                     SetupCard(
-                        isListenerGranted = isListenerGranted,
-                        isPostGranted = isPostGranted,
-                        onOpenListenerSettings = { context.openListenerSettings() },
-                        onOpenNotificationSettings = { context.openAppNotificationSettings() }
+                        status = setupStatus,
+                        actions = SetupActions(
+                            // Đã cấp quyền (chỉ cần bật lại) thì không cần công bố lại
+                            onRequestListenerAccess = {
+                                if (isListenerGranted) context.openListenerSettings() else showDisclosure = true
+                            },
+                            onOpenNotificationSettings = { context.openAppNotificationSettings() },
+                            onOpenBatterySettings = { context.openBatterySettings() },
+                            onOpenBackgroundGuide = { context.openUrl(backgroundGuideUrl()) }
+                        ),
+                        oemHint = localizedContext.getString(oemBackgroundHintRes())
                     )
                 }
                 val settings: @Composable () -> Unit = {
@@ -141,7 +164,24 @@ fun HomeScreen(
                         onCustomSettingsChanged = viewModel::setCustomAlertSettings
                     )
                 }
-                val secondary = listOf(alerts, settings, { GuideCard() })
+                val diagnostics: @Composable () -> Unit = {
+                    DiagnosticsCard(
+                        enabled = diagnosticsEnabled,
+                        recordedCount = diagnosticsCount,
+                        onEnabledChange = viewModel::setDiagnosticsEnabled,
+                        onShare = {
+                            context.shareText(
+                                viewModel.exportDiagnostics(),
+                                localizedContext.getString(R.string.diagnostics_share_title)
+                            )
+                        },
+                        onClear = viewModel::clearDiagnostics,
+                        onOpenPrivacyPolicy = {
+                            context.openUrl(localizedContext.getString(R.string.privacy_policy_url))
+                        }
+                    )
+                }
+                val secondary = listOf(alerts, settings, { GuideCard() }, diagnostics)
 
                 Column(
                     modifier = Modifier
@@ -201,61 +241,4 @@ private fun CardColumn(cards: List<@Composable () -> Unit>, spacing: Dp, modifie
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(spacing)) {
         cards.forEach { it() }
     }
-}
-
-/// Độ rộng bản lề dọc của máy gập, để hai cột không bị chia cắt bởi nếp gập
-@Composable
-private fun rememberVerticalHingeWidth(context: Context): Dp? {
-    val density = LocalDensity.current
-    val activity = context.findActivity()
-    val hingeWidth by produceState<Dp?>(null, activity, density) {
-        if (activity == null) return@produceState
-        activity.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            WindowInfoTracker.getOrCreate(activity)
-                .windowLayoutInfo(activity)
-                .map { layoutInfo ->
-                    layoutInfo.displayFeatures
-                        .filterIsInstance<FoldingFeature>()
-                        .firstOrNull { feature ->
-                            feature.orientation == FoldingFeature.Orientation.VERTICAL &&
-                                (feature.isSeparating ||
-                                    feature.occlusionType == FoldingFeature.OcclusionType.FULL)
-                        }
-                        ?.bounds
-                        ?.width()
-                        ?.let { with(density) { it.toDp() } }
-                }
-                .collect { value = it }
-        }
-    }
-    return hingeWidth
-}
-
-private fun Context.openGoogleMaps() {
-    val intent = packageManager.getLaunchIntentForPackage(
-        GoogleMapsNotificationListenerService.GOOGLE_MAPS_PACKAGE
-    ) ?: return
-    launch(intent)
-}
-
-private fun Context.openListenerSettings() {
-    launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-}
-
-private fun Context.openAppNotificationSettings() {
-    launch(
-        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-    )
-}
-
-/// LocalContext có thể là context đã đổi ngôn ngữ (không phải Activity) nên cần NEW_TASK
-private fun Context.launch(intent: Intent) {
-    runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-}
-
-private tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
-    is ComponentActivity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
