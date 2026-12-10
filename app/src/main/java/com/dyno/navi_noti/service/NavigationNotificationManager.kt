@@ -1,5 +1,6 @@
 package com.dyno.navi_noti.service
 
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -7,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.util.Log
+import androidx.annotation.MainThread
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.dyno.navi_noti.MainActivity
@@ -59,10 +61,17 @@ class NavigationNotificationManager(
         if (shouldAlert && Log.isLoggable(TAG, Log.DEBUG)) {
             Log.d(TAG, "VIBRATE ${step.maneuver} ${step.distanceText.orEmpty()} ${step.streetName.orEmpty()}")
         }
-        if (!shouldAlert && step == lastPostedStep && arrowIcon?.sameAs(lastArrowIcon) != false) return
+        if (!shouldAlert && step == lastPostedStep && isSameArrow(arrowIcon, lastArrowIcon)) return
         lastArrowIcon = arrowIcon
         postNotification(step, silent = !shouldAlert)
     }
+
+    /// Bitmap.sameAs() mang @WorkerThread vì so từng pixel; ở đây cả hai là ảnh 96x96 do
+    /// ManeuverIconReader vẽ ra nên so trên main thread không đáng kể.
+    @MainThread
+    @SuppressLint("ThreadConstraint")
+    private fun isSameArrow(current: Bitmap?, previous: Bitmap?): Boolean =
+        current?.sameAs(previous) != false
 
     /// Khôi phục notification đã bị người dùng xóa khi hành trình vẫn đang diễn ra
     fun restoreNotification(step: NavigationStep) {
