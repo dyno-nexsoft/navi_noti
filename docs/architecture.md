@@ -30,31 +30,39 @@ Tài liệu này mô tả chi tiết kiến trúc, luồng xử lý và các quy
 [ Google Maps App ]
         │ (Hệ thống Notification Android)
         ▼
-[ GoogleMapsNotificationListenerService ]
+[ GoogleMapsNotificationListenerService ] ── resync khi kết nối lại · requestRebind khi bị ngắt
         │
-        ├──► [ GoogleMapsNotificationParser ] (Song ngữ: VI & EN)
-        │         │ Bóc tách & Chuẩn hóa (Action, Distance, Street)
-        │         ▼
-        ├──► [ NavigationNotificationManager ]
-        │         │ Quản lý Channel độ ưu tiên cao + Alert thông minh + Localized Title/Content
-        │         ▼
-        │   [ Smartwatch (Notification Bridge) ]
-        │
-        └──► [ NavigationRepository (StateFlow) ]
-                  │
-                  ├──► [ MainViewModel ] ──► [ HomeScreen (Compose UI) ]
-                  ▲                              ▲
-                  │                              │
-        [ SampleJourneySimulator ]     [ PreferencesManager ]
-        (Mô phỏng hành trình mẫu)      (ThemeMode & AppLanguage)
+        ├──► [ GoogleMapsNotificationParser ] ◄── [ MapsPhrasebook ] (cụm từ theo ngôn ngữ: VI, EN)
+        ├──► [ ManeuverIconReader ] (hướng rẽ từ icon khi text không ghi rõ)
+        ├──► [ DiagnosticsLog ] (chỉ khi người dùng bật Chẩn đoán)
+        ▼
+[ NavigationNotificationManager ] ── NavigationAlertPolicy (quyết định rung)
+        │                         ◄── MuteTripReceiver (nút "Im lặng chuyến này")
+        ▼
+[ Smartwatch (Notification Bridge) ]
+
+[ NaviNotiApp ] ── giữ ──► [ AppContainer ]  (một instance cho mỗi thành phần dưới đây)
+                              ├─ PreferencesManager      (cài đặt, StateFlow trong bộ nhớ)
+                              ├─ NavigationRepository    (trạng thái chuyến đi, StateFlow)
+                              ├─ NavigationNotificationManager
+                              ├─ ManeuverIconReader
+                              ├─ SampleJourneySimulator
+                              └─ DiagnosticsLog
+
+[ MainActivity ] ─► [ MainViewModel ] ─► AppContainer ─► [ HomeScreen (Compose) ]
 ```
 
----
+### Quản lý phụ thuộc và vòng đời
+- **DI thủ công qua `AppContainer`** (khởi tạo lười trong `NaviNotiApp`). Activity, ViewModel, Service và BroadcastReceiver đều lấy instance qua `context.appContainer`, nên không còn singleton tĩnh hay instance trùng lặp (trước đây simulator và service mỗi bên tạo một notification manager riêng, `PreferencesManager` bị tạo lại mỗi lần post notification). App nhỏ (một màn hình, một service) nên chưa cần Hilt.
+- **Luồng xử lý**: mọi thao tác lên notification manager chạy trên main thread (callback của listener, receiver, simulator dùng `Dispatchers.Main`), nên không cần khoá.
+- **Tiến trình bị kill giữa chuyến**: notification của app vẫn còn trên đồng hồ nhưng trạng thái trong RAM mất. Khi listener kết nối lại, service đọc `activeNotifications` để khôi phục bước hiện tại, hoặc gỡ notification cũ nếu Maps đã kết thúc chuyến. Cờ "Im lặng chuyến này" được lưu và tự hết hạn sau 12 giờ.
+- **Listener bị ngắt** (OEM tắt app nền, người dùng thu hồi quyền): gỡ notification để không giữ chỉ dẫn cũ, rồi `requestRebind`. App cũng gọi `requestRebind` khi mở lên mà thấy đã cấp quyền nhưng listener chưa chạy, và hiển thị cảnh báo nếu tình trạng kéo dài.
 
 ## 3. Các thành phần cốt lõi
 
-### A. `GoogleMapsNotificationParser`
+### A. `GoogleMapsNotificationParser` và `MapsPhrasebook`
 - Bóc tách văn bản từ `Notification.EXTRA_TITLE` và `Notification.EXTRA_TEXT`.
+- Cụm từ của từng ngôn ngữ (tiền tố hướng dẫn, mẫu lối ra vòng xoay, cụm "đã đến nơi", từ khoá loại thao tác) nằm trong `data/locale/MapsPhrasebook.kt`; parser chỉ chứa logic. Thêm ngôn ngữ = thêm một `MapsLanguage`.
 - Hỗ trợ phân tích cả tiếng Việt (*"Rẽ trái vào...", "Đi tiếp trên...", "Đi theo lối ra..."*) và tiếng Anh (*"Turn left onto...", "Continue on...", "Take exit...", "In 500 ft"*).
 - Quy đổi mọi đơn vị (m, km, ft, mi) sang mét phục vụ thuật toán cảnh báo rung mốc ~100m, ~30m và điểm rẽ.
 
@@ -80,9 +88,20 @@ Tài liệu này mô tả chi tiết kiến trúc, luồng xử lý và các quy
 
 ### C. `SampleJourneySimulator`
 - Cung cấp kịch bản 9 bước mẫu từ điểm xuất phát, qua các khúc rẽ, lối ra thứ 2 có tên đường đích, cập nhật cự ly, trạng thái chờ và hoàn thành hành trình.
-- Cho phép người dùng kiểm tra kết nối với smartwatch trực tiếp trong nhà mà không cần ra đường thử nghiệm.
+- Dùng chung notification manager với service (cùng ID, cùng alert policy); chỉ gỡ notification khi chính nó đang chạy để không đụng tới chuyến Maps thật.
 
-### D. Giao diện người dùng (Jetpack Compose Material 3)
+### D. Chẩn đoán và fixture
+- Khi người dùng bật **Chẩn đoán**, `DiagnosticsLog` giữ tối đa 60 notification Maps gần nhất trong bộ nhớ, kèm kết quả parser. Người dùng tự bấm **Chia sẻ log** để gửi khi báo lỗi.
+- Log dùng cùng định dạng với `app/src/test/resources/fixtures/maps_notifications.txt` (`MapsNotificationSample`). Dán log thật vào file fixture, sửa các dòng `expect.*` cho đúng là có test hồi quy; `MapsNotificationFixtureTest` chạy parser qua toàn bộ fixture.
+
+### E. Tuân thủ Google Play
+- Trước khi mở cài đặt Truy cập thông báo, app hiện hộp thoại công bố (dữ liệu nào, dùng thế nào, không gửi đi đâu); chỉ nút Đồng ý mới mở cài đặt.
+- Chính sách quyền riêng tư: `docs/privacy-policy.md`, có liên kết trong app.
+- Hướng dẫn tắt tối ưu pin theo hãng (Xiaomi, Samsung, OPPO/realme/OnePlus, Huawei/Honor) và liên kết dontkillmyapp.com. Không dùng quyền `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` vì bị Play giới hạn.
+- Ngôn ngữ app đồng bộ với "Ngôn ngữ ứng dụng" của hệ thống (Android 13+, `locales_config.xml`).
+- Sao lưu chỉ gồm cài đặt và icon đã học, không gồm trạng thái chuyến đi.
+
+### F. Giao diện người dùng (Jetpack Compose Material 3)
 - Hỗ trợ 3 chế độ giao diện: **Hệ thống (System Default)**, **Sáng (Light)**, **Tối (Dark)**.
 - Hỗ trợ 3 lựa chọn ngôn ngữ: **Hệ thống (System Default)**, **Tiếng Việt**, **English**.
 - Tự động lưu cấu hình qua `PreferencesManager`.

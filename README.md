@@ -109,6 +109,17 @@ Google Maps (nhất là Live Update trên Android 16) thường chỉ gửi kho�
 
 ## Trạng thái dự án
 
-Ứng dụng đọc notification Google Maps, phân tích hướng dẫn và khoảng cách, hiển thị trạng thái trong app, đồng thời gửi một notification điều hướng ongoing có thể đồng bộ tới đồng hồ.
+Đã hoạt động trên máy thật: đọc notification Google Maps (kể cả Live Update trên Android 16, lấy hướng rẽ từ icon), rút gọn hướng dẫn, rung theo mốc và đồng bộ một notification ongoing sang đồng hồ.
 
-Hiện dự án mới có khung ứng dụng ban đầu. Trải nghiệm điều hướng, cập nhật thông báo và hiển thị trên đồng hồ vẫn cần được xây dựng.
+Đang chuẩn bị phát hành:
+
+- Thông tin ký app chỉ đọc từ biến môi trường hoặc `keystore.properties`; cần tạo keystore mới trước khi phát hành (xem [docs/ci-cd-setup.md](docs/ci-cd-setup.md)).
+- Có màn hình công bố quyền đọc thông báo, [chính sách quyền riêng tư](docs/privacy-policy.md), hướng dẫn tắt tối ưu pin theo hãng và log chẩn đoán do người dùng tự bật.
+- CI chạy unit test, lint và build cho mỗi pull request; workflow Release build APK + AAB đã ký và có thể đẩy lên Google Play.
+
+## Phát triển
+
+- Kiến trúc và luồng xử lý: [docs/architecture.md](docs/architecture.md).
+- Chạy test: `./gradlew testDebugUnitTest`.
+- Thêm mẫu notification Maps (từ log chẩn đoán) vào `app/src/test/resources/fixtures/maps_notifications.txt` để thành test hồi quy.
+- Thêm ngôn ngữ cho parser: khai báo một `MapsLanguage` trong `data/locale/MapsPhrasebook.kt`.

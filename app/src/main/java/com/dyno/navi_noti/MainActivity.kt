@@ -39,6 +39,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Activity được tạo lại khi người dùng đổi "Ngôn ngữ ứng dụng" trong Cài đặt hệ thống
+        appContainer.syncAppLanguageFromSystem()
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
 

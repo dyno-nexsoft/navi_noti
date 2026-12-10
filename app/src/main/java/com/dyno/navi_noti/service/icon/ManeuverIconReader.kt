@@ -1,5 +1,6 @@
 package com.dyno.navi_noti.service.icon
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.content.Context
 import android.graphics.Bitmap
@@ -7,10 +8,12 @@ import android.graphics.Canvas
 import android.graphics.drawable.Icon
 import android.os.Bundle
 import android.util.Log
+import androidx.annotation.MainThread
 import com.dyno.navi_noti.data.model.ManeuverType
 
 /// Đọc hướng rẽ từ các icon trong notification Google Maps.
-/// Mũi tên nằm ở large icon (đã kiểm chứng với Maps trên Android 16) và progress tracker icon của Live Update.
+/// Mũi tên nằm ở large icon (đã kiểm chứng với Maps trên Android 16 và Maps 26.49 trên Android 17);
+/// progress tracker icon của Live Update chỉ được dùng khi nó thực sự có hình mũi tên.
 /// Small icon là logo Maps cố định nên bỏ qua: học nó sẽ gán mọi bước thành một hướng.
 class ManeuverIconReader(private val context: Context) {
 
@@ -25,10 +28,11 @@ class ManeuverIconReader(private val context: Context) {
         private set
 
     fun read(notification: Notification): IconReading {
-        val icons = collectIcons(notification)
-        lastArrowBitmap = icons.firstOrNull()?.bitmap
-        val masks = icons.map { it.source to it.toMask() }
-        return IconReading(masks)
+        val arrows = collectIcons(notification)
+            .map { it to it.toMask() }
+            .filter { (_, mask) -> ManeuverIconAnalyzer.isArrowCandidate(mask) }
+        lastArrowBitmap = arrows.firstOrNull()?.first?.bitmap
+        return IconReading(arrows.map { (icon, mask) -> icon.source to mask })
     }
 
     /// Học từ notification có hướng rẽ ghi rõ bằng chữ
@@ -60,9 +64,10 @@ class ManeuverIconReader(private val context: Context) {
 
     private fun collectIcons(notification: Notification): List<SourceIcon> {
         val extras = notification.extras ?: Bundle.EMPTY
+        // Large icon trước: Maps 26.49 để mũi tên ở đây, còn tracker icon là chấm vị trí cố định
         return listOfNotNull(
-            loadIcon(extras.iconOrBitmap(EXTRA_PROGRESS_TRACKER_ICON), IconSource.TRACKER),
-            loadIcon(notification.getLargeIcon() ?: extras.iconOrBitmap(Notification.EXTRA_LARGE_ICON), IconSource.LARGE)
+            loadIcon(notification.getLargeIcon() ?: extras.iconOrBitmap(Notification.EXTRA_LARGE_ICON), IconSource.LARGE),
+            loadIcon(extras.iconOrBitmap(EXTRA_PROGRESS_TRACKER_ICON), IconSource.TRACKER)
         )
     }
 
@@ -73,8 +78,15 @@ class ManeuverIconReader(private val context: Context) {
         else -> null
     }
 
+    /// Icon.loadDrawable() mang @WorkerThread vì icon kiểu URI có thể đọc file/content provider.
+    /// Callback của NotificationListenerService chạy trên main thread, nên chỉ nạp icon kiểu bitmap
+    /// (đã nằm trong bộ nhớ) và resource (đọc từ APK, như mọi drawable khác trên UI thread);
+    /// Maps chỉ dùng hai kiểu này. Icon URI bị bỏ qua để không chặn main thread.
+    @MainThread
+    @SuppressLint("ThreadConstraint")
     private fun loadIcon(icon: Icon?, source: IconSource): SourceIcon? {
-        val drawable = runCatching { icon?.loadDrawable(context) }.getOrNull() ?: return null
+        if (icon == null || icon.type !in IN_MEMORY_ICON_TYPES) return null
+        val drawable = runCatching { icon.loadDrawable(context) }.getOrNull() ?: return null
         val size = BITMAP_SIZE
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         drawable.setBounds(0, 0, size, size)
@@ -103,5 +115,6 @@ class ManeuverIconReader(private val context: Context) {
         const val MASK_SIZE = 48
         /// Notification.EXTRA_PROGRESS_TRACKER_ICON (API 36), dùng chuỗi để chạy được trên máy cũ
         const val EXTRA_PROGRESS_TRACKER_ICON = "android.progressTrackerIcon"
+        val IN_MEMORY_ICON_TYPES = setOf(Icon.TYPE_BITMAP, Icon.TYPE_ADAPTIVE_BITMAP, Icon.TYPE_RESOURCE)
     }
 }

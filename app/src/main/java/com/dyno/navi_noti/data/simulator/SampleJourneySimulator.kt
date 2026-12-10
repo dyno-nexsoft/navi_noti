@@ -1,25 +1,27 @@
 package com.dyno.navi_noti.data.simulator
 
-import android.content.Context
-import com.dyno.navi_noti.data.model.AppLanguage
 import com.dyno.navi_noti.data.model.ManeuverType
 import com.dyno.navi_noti.data.model.NavigationState
 import com.dyno.navi_noti.data.model.NavigationStep
 import com.dyno.navi_noti.data.repository.NavigationRepository
 import com.dyno.navi_noti.service.NavigationNotificationManager
-import com.dyno.navi_noti.util.withAppLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/// Trình mô phỏng hành trình mẫu giúp người dùng kiểm tra thông báo trên đồng hồ
-class SampleJourneySimulator(private val context: Context) {
+/// Trình mô phỏng hành trình mẫu giúp người dùng kiểm tra thông báo trên đồng hồ.
+/// Dùng chung NavigationNotificationManager với service (cùng notification ID, cùng alert policy) và chạy
+/// trên main thread như các callback của service, nên không cần khoá đồng bộ.
+class SampleJourneySimulator(
+    private val notifications: NavigationNotificationManager,
+    private val repository: NavigationRepository,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+) {
 
-    private val scope = CoroutineScope(Dispatchers.Default)
     private var simulationJob: Job? = null
-    private var notificationManager: NavigationNotificationManager? = null
 
     private val sampleRoute = listOf(
         // Bước 1: Bắt đầu đi thẳng
@@ -95,37 +97,36 @@ class SampleJourneySimulator(private val context: Context) {
     )
 
     /// Bắt đầu phát kịch bản hành trình mẫu lên thông báo đồng hồ
-    fun startSimulation(language: AppLanguage) {
+    fun startSimulation() {
         stopSimulation()
-        val localizedContext = context.withAppLanguage(language)
-        val activeNotificationManager = NavigationNotificationManager(localizedContext)
-        notificationManager = activeNotificationManager
-        NavigationRepository.setSimulatorRunning(true)
+        // Bắt đầu sạch: quên các mốc rung của chuyến trước (kể cả chuyến Maps thật nếu đang chạy)
+        notifications.dismissNotification()
+        repository.setSimulatorRunning(true)
 
         simulationJob = scope.launch {
             for ((step, delayMs) in sampleRoute) {
-                activeNotificationManager.showOrUpdateNotification(step)
-                NavigationRepository.updateStep(step)
+                notifications.showOrUpdateNotification(step)
+                repository.updateStep(step)
                 delay(delayMs)
             }
 
             // Kết thúc hành trình, tự động dọn dẹp thông báo
-            activeNotificationManager.dismissNotification()
-            NavigationRepository.setState(NavigationState.COMPLETED)
-            NavigationRepository.setSimulatorRunning(false)
+            notifications.dismissNotification()
+            repository.setState(NavigationState.COMPLETED)
+            repository.setSimulatorRunning(false)
         }
     }
 
-    /// Tạm dừng hoặc kết thúc giả lập và gỡ bỏ thông báo ngay tức thì
-    /// Chỉ dọn trạng thái khi đang chạy thử: ViewModel gọi hàm này khi bị huỷ, lúc đó Maps có thể
-    /// đang dẫn đường thật và không được đưa trạng thái về IDLE.
+    /// Dừng chạy thử và gỡ thông báo ngay. Chỉ dọn khi đang chạy thử: ViewModel gọi hàm này khi bị huỷ,
+    /// lúc đó Maps có thể đang dẫn đường thật và notification thật không được bị gỡ.
     fun stopSimulation() {
-        val wasRunning = simulationJob?.isActive == true || NavigationRepository.isSimulatorRunning.value
+        val wasRunning = simulationJob?.isActive == true || repository.isSimulatorRunning.value
         simulationJob?.cancel()
         simulationJob = null
-        notificationManager?.dismissNotification()
-        notificationManager = null
-        if (wasRunning) NavigationRepository.setState(NavigationState.IDLE)
-        NavigationRepository.setSimulatorRunning(false)
+        if (wasRunning) {
+            notifications.dismissNotification()
+            repository.setState(NavigationState.IDLE)
+        }
+        repository.setSimulatorRunning(false)
     }
 }

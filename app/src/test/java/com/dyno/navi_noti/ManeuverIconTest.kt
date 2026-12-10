@@ -5,7 +5,9 @@ import com.dyno.navi_noti.service.icon.IconMask
 import com.dyno.navi_noti.service.icon.ManeuverIconAnalyzer
 import com.dyno.navi_noti.service.icon.ManeuverIconMemory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ManeuverIconTest {
@@ -255,6 +257,25 @@ class ManeuverIconTest {
         assertEquals(ManeuverType.SHARP_RIGHT, classify(mirror(sharpLeft)))
         assertEquals(ManeuverType.U_TURN, classify(uTurn))
         assertEquals(ManeuverType.ROUNDABOUT, classify(roundabout))
+    }
+
+    /// Maps 26.49 gửi chấm vị trí tròn làm progress tracker icon; sau khi đảo mask, nét tràn ra bốn góc.
+    /// Trước đây nó bị đọc thành quay đầu và còn bị học vào bộ nhớ ở mọi bước rẽ.
+    @Test
+    fun ignoresLiveUpdateLocationPuck() {
+        val size = 48
+        val center = (size - 1) / 2.0
+        val puck = List(size) { y ->
+            String(CharArray(size) { x ->
+                val dx = x - center
+                val dy = y - center
+                if (dx * dx + dy * dy > 23.0 * 23.0) '#' else '.'
+            })
+        }
+        val mask = IconMask.fromRows(puck)
+        assertFalse(ManeuverIconAnalyzer.isArrowCandidate(mask))
+        assertNull(ManeuverIconAnalyzer.classify(mask))
+        assertTrue(ManeuverIconAnalyzer.isArrowCandidate(IconMask.fromRows(straight)))
     }
 
     @Test

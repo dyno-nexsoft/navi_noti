@@ -117,4 +117,40 @@
     <string name="action_unmute_trip">Vibrate again</string>
     <string name="show_eta_label">Show arrival time (ETA)</string>
     <string name="trip_muted">Muted for this trip</string>
+
+    <!-- Prominent disclosure (shown before opening notification access settings) -->
+    <string name="disclosure_title">Navi Noti needs to read notifications</string>
+    <string name="disclosure_body">To show the next turn on your watch, Navi Noti needs Notification access.
+
+• It only processes Google Maps navigation notifications. Notifications from other apps are ignored.
+• Everything is processed on your phone. Navi Noti does not send notification content anywhere and does not keep a trip history.
+• Only if you turn on Diagnostics, the latest Maps notifications are kept in memory so you can share them yourself when reporting a problem.
+
+Tap Agree to open Settings and turn on Navi Noti.</string>
+    <string name="disclosure_accept">Agree</string>
+    <string name="disclosure_decline">Not now</string>
+    <string name="setup_restricted_hint">Installed from an APK and the switch is greyed out? Open App info › ⋮ › Allow restricted settings, then try again.</string>
+
+    <!-- Listener health and background -->
+    <string name="setup_stalled_title">Navi Noti was stopped by the system</string>
+    <string name="setup_stalled_desc">Turn notification access for Navi Noti off and on again, and allow it to run in the background.</string>
+    <string name="setup_background_title">Run reliably in the background</string>
+    <string name="setup_background_desc">Recommended: stops the phone from closing Navi Noti mid-trip.</string>
+    <string name="setup_background_more">Phone-specific guide</string>
+    <string name="oem_hint_generic">Settings › Apps › Navi Noti › Battery: set to Unrestricted.</string>
+    <string name="oem_hint_xiaomi">Xiaomi: Settings › Apps › Navi Noti › Battery saver: No restrictions, and turn on Autostart.</string>
+    <string name="oem_hint_samsung">Samsung: Settings › Battery › Background usage limits › Never sleeping apps: add Navi Noti.</string>
+    <string name="oem_hint_coloros">OPPO / realme / OnePlus: Settings › Battery › Navi Noti: allow background activity and auto launch.</string>
+    <string name="oem_hint_huawei">Huawei / Honor: Settings › Battery › App launch › Navi Noti: Manage manually and enable all options.</string>
+
+    <!-- Diagnostics & privacy -->
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_toggle">Record Maps notifications</string>
+    <string name="diagnostics_desc">Keeps the latest Maps notifications in memory (up to 60, cleared when the app closes) so you can share them when a turn is shown wrong. Contains street names; nothing is sent automatically.</string>
+    <string name="diagnostics_count">%1$d notifications recorded</string>
+    <string name="diagnostics_share">Share log</string>
+    <string name="diagnostics_clear">Clear</string>
+    <string name="diagnostics_share_title">Share diagnostics log</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_url" translatable="false">https://github.com/dyno-nexsoft/navi_noti/blob/main/docs/privacy-policy.md</string>
 </resources>

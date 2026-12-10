@@ -1,7 +1,27 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Thông tin ký release chỉ lấy từ biến môi trường (CI) hoặc keystore.properties (máy dev, đã gitignore).
+// Không có giá trị mặc định: thiếu bất kỳ trường nào thì bản release được build nhưng không ký.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.isFile) file.inputStream().use(::load)
+}
+
+fun signingSecret(envName: String, propertyName: String): String? =
+    providers.environmentVariable(envName).orNull?.takeIf(String::isNotBlank)
+        ?: keystoreProperties.getProperty(propertyName)?.takeIf(String::isNotBlank)
+
+val releaseKeystore = signingSecret("KEYSTORE_FILE", "storeFile")?.let(rootProject::file)
+val releaseStorePassword = signingSecret("KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingSecret("KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingSecret("KEY_PASSWORD", "keyPassword")
+val hasReleaseSigning = releaseKeystore?.isFile == true &&
+    releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null
 
 val inputVersion = (project.findProperty("versionName") as? String)
     ?: System.getenv("APP_VERSION")
@@ -15,26 +35,18 @@ val inputVersionCode = (project.findProperty("versionCode") as? String)?.toIntOr
 android {
     namespace = "com.dyno.navi_noti"
     compileSdk {
-        version = release(36) {
+        version = release(37) {
             minorApiLevel = 1
         }
     }
 
     signingConfigs {
-        create("release") {
-            val customKeystorePath = System.getenv("KEYSTORE_FILE")
-            val defaultRootKeystore = rootProject.file("navi-noti-release.jks")
-            val keystoreFile = when {
-                !customKeystorePath.isNullOrBlank() -> file(customKeystorePath)
-                defaultRootKeystore.exists() -> defaultRootKeystore
-                else -> file("navi-noti-release.jks")
-            }
-
-            if (keystoreFile.exists()) {
-                storeFile = keystoreFile
-                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "navinoti2026"
-                keyAlias = System.getenv("KEY_ALIAS") ?: "navi_noti_key"
-                keyPassword = System.getenv("KEY_PASSWORD") ?: "navinoti2026"
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -51,7 +63,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else null
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -65,6 +77,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

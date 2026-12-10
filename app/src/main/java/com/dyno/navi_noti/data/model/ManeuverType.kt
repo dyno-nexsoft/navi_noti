@@ -3,6 +3,7 @@ package com.dyno.navi_noti.data.model
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.dyno.navi_noti.R
+import com.dyno.navi_noti.data.locale.MapsPhrasebook
 
 /// Loại thao tác rẽ hoặc chuyển hướng trong lộ trình điều hướng
 enum class ManeuverType(
@@ -31,27 +32,13 @@ enum class ManeuverType(
         get() = this != STRAIGHT && this != DESTINATION && this != WAITING && this != UNKNOWN
 
     companion object {
-        /// Phân tích chuỗi hành động để xác định loại maneuver phù hợp.
-        /// Thứ tự kiểm tra đi từ cụ thể đến chung để "chếch trái" không bị nhận thành "rẽ trái".
+        /// Xác định loại thao tác từ câu hướng dẫn, theo từ khoá của mọi ngôn ngữ trong MapsPhrasebook.
+        /// Thứ tự xét đi từ cụ thể đến chung để "chếch trái" không bị nhận thành "rẽ trái".
         fun fromText(text: String): ManeuverType {
             val lower = text.lowercase()
-            fun has(vararg keys: String) = keys.any(lower::contains)
-            return when {
-                has("đến nơi", "đích", "arrived", "destination") -> DESTINATION
-                has("quay đầu", "quay lại", "u-turn", "u turn", "make a u") -> U_TURN
-                has("vòng xuyến", "vòng xoay", "lối ra", "roundabout", "exit") -> ROUNDABOUT
-                has("chếch sang trái", "chếch trái", "rẽ nhẹ sang trái", "slight left", "bear left") -> SLIGHT_LEFT
-                has("chếch sang phải", "chếch phải", "rẽ nhẹ sang phải", "slight right", "bear right") -> SLIGHT_RIGHT
-                has("gắt sang trái", "gắt trái", "rẽ ngoặt trái", "sharp left") -> SHARP_LEFT
-                has("gắt sang phải", "gắt phải", "rẽ ngoặt phải", "sharp right") -> SHARP_RIGHT
-                has("giữ bên trái", "đi bên trái", "đi về bên trái", "giữ làn trái", "keep left") -> KEEP_LEFT
-                has("giữ bên phải", "đi bên phải", "đi về bên phải", "giữ làn phải", "keep right") -> KEEP_RIGHT
-                has("trái", "left") -> TURN_LEFT
-                has("phải", "right") -> TURN_RIGHT
-                has("thẳng", "straight", "tiếp tục", "continue", "đi tiếp", "head ") -> STRAIGHT
-                has("chờ", "waiting") -> WAITING
-                else -> UNKNOWN
-            }
+            return MapsPhrasebook.maneuverMatchOrder.firstOrNull { type ->
+                MapsPhrasebook.keywordsFor(type).any(lower::contains)
+            } ?: UNKNOWN
         }
     }
 }

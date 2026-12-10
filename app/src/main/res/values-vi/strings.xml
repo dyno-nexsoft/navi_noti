@@ -117,4 +117,39 @@
     <string name="action_unmute_trip">Bật rung lại</string>
     <string name="show_eta_label">Hiện giờ đến (ETA)</string>
     <string name="trip_muted">Đã tắt rung chuyến này</string>
+
+    <!-- Công bố rõ ràng (hiện trước khi mở cài đặt quyền đọc thông báo) -->
+    <string name="disclosure_title">Navi Noti cần đọc thông báo</string>
+    <string name="disclosure_body">Để hiện hướng rẽ trên đồng hồ, Navi Noti cần quyền Truy cập thông báo.
+
+• Chỉ xử lý thông báo dẫn đường của Google Maps. Thông báo của ứng dụng khác bị bỏ qua.
+• Mọi xử lý diễn ra trên điện thoại. Navi Noti không gửi nội dung thông báo đi đâu và không lưu lịch sử chuyến đi.
+• Chỉ khi bạn bật Chẩn đoán, các thông báo Maps gần nhất được giữ tạm trong bộ nhớ để bạn tự chia sẻ khi báo lỗi.
+
+Bấm Đồng ý để mở Cài đặt và bật Navi Noti.</string>
+    <string name="disclosure_accept">Đồng ý</string>
+    <string name="disclosure_decline">Để sau</string>
+    <string name="setup_restricted_hint">Cài từ file APK và công tắc bị mờ? Mở Thông tin ứng dụng › ⋮ › Cho phép cài đặt bị hạn chế, rồi thử lại.</string>
+
+    <!-- Tình trạng listener và chạy nền -->
+    <string name="setup_stalled_title">Navi Noti đã bị hệ thống tắt</string>
+    <string name="setup_stalled_desc">Tắt rồi bật lại quyền đọc thông báo cho Navi Noti, và cho phép app chạy nền.</string>
+    <string name="setup_background_title">Chạy nền ổn định</string>
+    <string name="setup_background_desc">Nên bật: tránh điện thoại tự đóng Navi Noti giữa chuyến.</string>
+    <string name="setup_background_more">Hướng dẫn theo dòng máy</string>
+    <string name="oem_hint_generic">Cài đặt › Ứng dụng › Navi Noti › Pin: chọn Không hạn chế.</string>
+    <string name="oem_hint_xiaomi">Xiaomi: Cài đặt › Ứng dụng › Navi Noti › Tiết kiệm pin: Không giới hạn, và bật Tự khởi chạy.</string>
+    <string name="oem_hint_samsung">Samsung: Cài đặt › Pin › Giới hạn sử dụng nền › Ứng dụng không bao giờ ngủ: thêm Navi Noti.</string>
+    <string name="oem_hint_coloros">OPPO / realme / OnePlus: Cài đặt › Pin › Navi Noti: cho phép hoạt động nền và tự khởi chạy.</string>
+    <string name="oem_hint_huawei">Huawei / Honor: Cài đặt › Pin › Khởi chạy ứng dụng › Navi Noti: Quản lý thủ công và bật hết các tuỳ chọn.</string>
+
+    <!-- Chẩn đoán & quyền riêng tư -->
+    <string name="diagnostics_title">Chẩn đoán</string>
+    <string name="diagnostics_toggle">Ghi lại thông báo Maps</string>
+    <string name="diagnostics_desc">Giữ các thông báo Maps gần nhất trong bộ nhớ (tối đa 60, mất khi đóng app) để bạn chia sẻ khi hướng rẽ hiển thị sai. Có chứa tên đường; không tự gửi đi đâu.</string>
+    <string name="diagnostics_count">Đã ghi %1$d thông báo</string>
+    <string name="diagnostics_share">Chia sẻ log</string>
+    <string name="diagnostics_clear">Xoá</string>
+    <string name="diagnostics_share_title">Chia sẻ log chẩn đoán</string>
+    <string name="privacy_policy">Chính sách quyền riêng tư</string>
 </resources>

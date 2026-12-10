@@ -1,66 +1,20 @@
 package com.dyno.navi_noti.service.parser
 
+import com.dyno.navi_noti.data.locale.MapsPhrasebook
 import com.dyno.navi_noti.data.model.ManeuverType
 import com.dyno.navi_noti.data.model.NavigationStep
 import java.util.Locale
 
-/// Bộ phân tích dữ liệu thông báo điều hướng từ Google Maps (hỗ trợ cả tiếng Việt và tiếng Anh)
+/// Bộ phân tích notification điều hướng của Google Maps; ngôn ngữ hỗ trợ khai báo trong MapsPhrasebook
 object GoogleMapsNotificationParser {
 
     // (?!\p{L}) để "1 min" (thời gian trong subText) không bị hiểu là "1 m"
     private val distanceRegex = Regex("""(?:in\s+)?(\d+(?:[.,]\d+)?)\s*(km|mét|m|ft|mi)(?!\p{L})""", RegexOption.IGNORE_CASE)
 
-    private val roundaboutRegex = Regex(
-        """(Đi theo lối ra(?:\s+thứ\s+\d+)?|Take exit(?:\s+\d+)?|Take the\s+\w+\s+exit)(?:\s+(?:vào|onto)\s+(.+))?""",
-        RegexOption.IGNORE_CASE
-    )
-
-    private val actionPrefixes = listOf(
-        // Tiếng Việt
-        "Rẽ trái vào" to "Rẽ trái",
-        "Rẽ phải vào" to "Rẽ phải",
-        "Rẽ chếch sang trái vào" to "Rẽ chếch sang trái",
-        "Rẽ chếch sang phải vào" to "Rẽ chếch sang phải",
-        "Đi chếch sang trái vào" to "Rẽ chếch sang trái",
-        "Đi chếch sang phải vào" to "Rẽ chếch sang phải",
-        "Rẽ gắt sang trái vào" to "Rẽ gắt sang trái",
-        "Rẽ gắt sang phải vào" to "Rẽ gắt sang phải",
-        "Quay đầu tại" to "Quay đầu",
-        "Quay đầu vào" to "Quay đầu",
-        "Giữ bên trái vào" to "Giữ bên trái",
-        "Giữ bên phải vào" to "Giữ bên phải",
-        "Đi thẳng về phía" to "Đi thẳng",
-        "Đi tiếp trên" to "Đi thẳng",
-        "Đi thẳng trên" to "Đi thẳng",
-        "Đi về hướng" to "Đi thẳng",
-        "Nhập làn vào" to "Nhập làn",
-        "Đã đến nơi" to "Đã đến nơi",
-        "Bạn đã đến" to "Đã đến nơi",
-        // Tiếng Anh
-        "Turn left onto" to "Turn left",
-        "Turn right onto" to "Turn right",
-        "Turn left" to "Turn left",
-        "Turn right" to "Turn right",
-        "Slight left onto" to "Slight left",
-        "Slight right onto" to "Slight right",
-        "Sharp left onto" to "Sharp left",
-        "Sharp right onto" to "Sharp right",
-        "Make a U-turn onto" to "U-turn",
-        "Make a U-turn at" to "U-turn",
-        "Keep left onto" to "Keep left",
-        "Keep right onto" to "Keep right",
-        "Continue onto" to "Continue straight",
-        "Continue on" to "Continue straight",
-        "Head south on" to "Continue straight",
-        "Head north on" to "Continue straight",
-        "Head east on" to "Continue straight",
-        "Head west on" to "Continue straight",
-        "Merge onto" to "Merge",
-        "You have arrived" to "Arrived",
-        "Arrived at" to "Arrived"
-    )
-
-    private val towardPrefixes = listOf("về phía", "hướng về", "toward", "towards")
+    // Cụm từ theo từng ngôn ngữ nằm trong MapsPhrasebook; parser chỉ chứa logic bóc tách
+    private val roundaboutRegex get() = MapsPhrasebook.roundaboutRegex
+    private val actionPrefixes get() = MapsPhrasebook.actionPrefixes
+    private val towardPrefixes get() = MapsPhrasebook.towardPrefixes
 
     /// Phân tích title và text từ thông báo để trích xuất bước điều hướng chuẩn cho đồng hồ.
     /// [iconManeuver] là hướng đọc được từ icon mũi tên của Maps; dùng khi text không ghi rõ hướng rẽ
@@ -107,20 +61,14 @@ object GoogleMapsNotificationParser {
     }
 
     /// Kiểm tra xem thông báo có biểu thị sự kiện đã đến đích hay không
-    private fun isArrival(text: String): Boolean {
-        return text.contains("đã đến nơi") || 
-               text.contains("bạn đã đến") || 
-               text.contains("đến đích") ||
-               text.contains("đã tới nơi") ||
-               Regex("""\b(arrived|you've arrived|you arrived|destination reached)\b""")
-                   .containsMatchIn(text)
-    }
+    private fun isArrival(text: String): Boolean =
+        MapsPhrasebook.arrivalPhrases.any(text::contains) ||
+            MapsPhrasebook.arrivalWordsRegex?.containsMatchIn(text) == true
 
     /// Trích xuất tên điểm đến nếu có trong thông báo hoàn thành
     private fun extractDestination(title: String, text: String, subText: String): String? {
         val full = "$title $text $subText"
-        val regex = Regex("""(?:đến|đích|tại|at)\s+(.+)$""", RegexOption.IGNORE_CASE)
-        return regex.find(full)?.groupValues?.get(1)?.trim()
+        return MapsPhrasebook.destinationRegex.find(full)?.groupValues?.get(1)?.trim()
     }
 
     /// Trích xuất khoảng cách hiển thị và quy đổi sang mét để phát hiện mốc quan trọng

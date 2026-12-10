@@ -8,14 +8,32 @@ import com.dyno.navi_noti.data.model.AppLanguage
 import com.dyno.navi_noti.data.model.NotificationStyle
 import com.dyno.navi_noti.data.model.NotificationTemplate
 import com.dyno.navi_noti.data.model.ThemeMode
+import com.dyno.navi_noti.util.AppLocales
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/// Quản lý cấu hình giao diện và ngôn ngữ được lưu trữ trên thiết bị
-class PreferencesManager(context: Context) {
+/// Cấu hình người dùng lưu trên thiết bị. Chỉ có một instance (AppContainer) nên StateFlow luôn khớp
+/// giữa UI và service; mọi lần đọc trong luồng post notification đều lấy từ bộ nhớ, không chạm đĩa.
+class PreferencesManager(private val context: Context) {
 
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _diagnosticsEnabled = MutableStateFlow(prefs.getBoolean(KEY_DIAGNOSTICS, false))
+    /// Người dùng chủ động bật để ghi lại notification Maps phục vụ báo lỗi; mặc định tắt
+    val diagnosticsEnabled: StateFlow<Boolean> = _diagnosticsEnabled.asStateFlow()
+
+    fun setDiagnosticsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DIAGNOSTICS, enabled).apply()
+        _diagnosticsEnabled.value = enabled
+    }
+
+    val isAppLanguageSyncedToSystem: Boolean
+        get() = prefs.getBoolean(KEY_APP_LANGUAGE_SYNCED, false)
+
+    fun markAppLanguageSynced() {
+        prefs.edit().putBoolean(KEY_APP_LANGUAGE_SYNCED, true).apply()
+    }
 
     private val _themeMode = MutableStateFlow(loadThemeMode())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
@@ -104,10 +122,14 @@ class PreferencesManager(context: Context) {
         _themeMode.value = mode
     }
 
-    /// Cập nhật và lưu lại ngôn ngữ ứng dụng
-    fun setAppLanguage(lang: AppLanguage) {
-        prefs.edit().putString(KEY_APP_LANGUAGE, lang.code).apply()
+    /// Cập nhật và lưu lại ngôn ngữ ứng dụng; Android 13+ đồng bộ sang "Ngôn ngữ ứng dụng" của hệ thống
+    fun setAppLanguage(lang: AppLanguage, applyToSystem: Boolean = true) {
+        prefs.edit()
+            .putString(KEY_APP_LANGUAGE, lang.code)
+            .putBoolean(KEY_APP_LANGUAGE_SYNCED, true)
+            .apply()
         _appLanguage.value = lang
+        if (applyToSystem) AppLocales.apply(context, lang)
     }
 
     private fun loadThemeMode(): ThemeMode {
@@ -135,5 +157,7 @@ class PreferencesManager(context: Context) {
         private const val KEY_ALERT_COOLDOWN = "alert_cooldown_seconds"
         private const val KEY_TEMPLATE_TITLE = "notification_template_title"
         private const val KEY_TEMPLATE_CONTENT = "notification_template_content"
+        private const val KEY_DIAGNOSTICS = "diagnostics_enabled"
+        private const val KEY_APP_LANGUAGE_SYNCED = "app_language_synced_to_system"
     }
 }
