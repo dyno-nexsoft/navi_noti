@@ -146,6 +146,12 @@ object GoogleMapsNotificationParser {
         return ActionStreetResult(iconManeuver.defaultActionName, street, iconManeuver)
     }
 
+    /// "after <địa danh> (on the left) onto Võ Văn Tần" -> "Võ Văn Tần": bỏ phần mô tả địa danh trước từ nối
+    private fun streetAfterLandmark(street: String): String {
+        val lastOnto = MapsPhrasebook.ontoRegex.findAll(street).lastOrNull() ?: return street
+        return street.substring(lastOnto.range.last + 1).trim(' ', '-', '·', ':').ifBlank { street }
+    }
+
     private fun stripToward(street: String): String? {
         val prefix = towardPrefixes.firstOrNull { street.startsWith(it, ignoreCase = true) }
         val cleaned = prefix?.let { street.substring(it.length) } ?: street
@@ -157,18 +163,23 @@ object GoogleMapsNotificationParser {
 
         val roundaboutMatch = roundaboutRegex.find(candidate)
         if (roundaboutMatch != null) {
-            val action = roundaboutMatch.groupValues[1].trim()
-            val street = roundaboutMatch.groupValues.getOrNull(2)?.trim(' ', '-', '·', ':')
+            // "Tại vòng xuyến, đi theo lối ra thứ 3, rồi đi tiếp vào Lê Duẩn": cụm lối ra nằm giữa câu
+            // nên viết hoa lại, và tên đường đứng sau từ nối cuối cùng chứ không liền sau cụm lối ra
+            val action = roundaboutMatch.groupValues[1].trim().replaceFirstChar { it.uppercase() }
+            val street = roundaboutMatch.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() }
+                ?: candidate.substring(roundaboutMatch.range.last + 1).let { rest ->
+                    MapsPhrasebook.ontoRegex.findAll(rest).lastOrNull()?.let { rest.substring(it.range.last + 1) }
+                }
             return ParsedAction(
                 maneuver = ManeuverType.ROUNDABOUT,
-                result = ActionStreetResult(action, street?.ifBlank { null })
+                result = ActionStreetResult(action, street?.trim(' ', '-', '·', ':')?.ifBlank { null })
             )
         }
 
         for ((prefix, simplifiedAction) in actionPrefixes) {
             val index = candidate.indexOf(prefix, ignoreCase = true)
             if (index != -1) {
-                val street = candidate.substring(index + prefix.length).trim(' ', '-', '·', ':')
+                val street = streetAfterLandmark(candidate.substring(index + prefix.length).trim(' ', '-', '·', ':'))
                 val maneuver = ManeuverType.fromText(simplifiedAction)
                 return ParsedAction(
                     maneuver = maneuver,

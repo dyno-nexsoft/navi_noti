@@ -80,3 +80,87 @@ expect.maneuver: STRAIGHT
 expect.street: Lê Thánh Tôn
 expect.destination: false
 ---
+# Maps 26.49 · rẽ có mốc địa danh trước tên đường
+title: 400 m · Turn left after Trung tâm Kinh doanh VNPT VinaPhone TP. Hồ Chí Minh (on the left) onto Võ Văn Tần
+subText: Arrive 2:52 PM
+expect.maneuver: TURN_LEFT
+expect.distance: 400 m
+expect.street: Võ Văn Tần
+---
+# Maps 26.49 · bước đầu đi theo hướng chéo
+title: Head southwest on Đ. Hàn Thuyên
+subText: Arrive 2:53 PM
+expect.maneuver: STRAIGHT
+expect.street: Đ. Hàn Thuyên
+---
+# Maps 26.49 · kết thúc chuyến: notification dừng ở "Arriving", không có "You have arrived"
+title: Arriving
+text: at 28 Võ Văn Tần
+expect.destination: true
+expect.street: 28 Võ Văn Tần
+---
+# Maps 26.49 tiếng Việt · rẽ có mốc địa danh trước tên đường
+title: 350 m · Rẽ trái sau Trung tâm Kinh doanh VNPT VinaPhone TP. Hồ Chí Minh (ở bên trái) vào Võ Văn Tần
+subText: Đến nơi lúc 15:01
+expect.maneuver: TURN_LEFT
+expect.distance: 350 m
+expect.street: Võ Văn Tần
+---
+# Maps 26.49 tiếng Việt · kết thúc chuyến bằng "Đang đến"
+title: Đang đến
+text: 28 Võ Văn Tần
+expect.destination: true
+---
+# Maps 26.49 tiếng Việt · bước đầu theo hướng (câu dựng lại từ kết quả hiển thị, chưa bắt được nguyên văn)
+title: Đi về hướng Tây Nam lên Đ. Hàn Thuyên
+subText: Đến nơi lúc 15:03
+expect.maneuver: STRAIGHT
+expect.street: Đ. Hàn Thuyên
+---
+# Maps 26.49 tiếng Việt · hướng về tên đường
+title: Hướng về Nguyễn Du
+subText: Đến nơi lúc 15:03
+expect.maneuver: STRAIGHT
+expect.street: Nguyễn Du
+---
+# Maps 26.49 tiếng Việt · rẽ ngay, không còn khoảng cách
+title: Rẽ trái
+subText: Đến nơi lúc 14:57
+expect.maneuver: TURN_LEFT
+expect.destination: false
+---
+# Maps 26.49 tiếng Việt · chếch phải vào đường
+title: 160 m · Chếch sang phải vào Phạm Ngũ Lão
+subText: Đến nơi lúc 15:02
+expect.maneuver: SLIGHT_RIGHT
+expect.distance: 160 m
+expect.street: Phạm Ngũ Lão
+---
+# Maps 26.49 tiếng Việt · qua vòng xoay có tên (Bến Thành)
+title: 90 m · Tại Công Trường Quách Thị Trang, tiếp tục vào Trần Hưng Đạo
+subText: Đến nơi lúc 15:04
+expect.maneuver: STRAIGHT
+expect.distance: 90 m
+expect.street: Trần Hưng Đạo
+---
+# Maps 26.49 tiếng Việt · rẽ có mốc địa danh chứa dấu "|" và "-"
+title: 150 m · Rẽ trái sau Viet Thanh Silk - Tailor | Emperor Bespoke Suits (ở bên trái) vào Nam Kỳ Khởi Nghĩa
+subText: Đến nơi lúc 15:05
+expect.maneuver: TURN_LEFT
+expect.distance: 150 m
+expect.street: Nam Kỳ Khởi Nghĩa
+---
+# Maps 26.49 tiếng Việt · vòng xuyến, cụm lối ra nằm giữa câu
+title: 120 m · Tại vòng xuyến, đi theo lối ra thứ 3, rồi đi tiếp vào Lê Duẩn
+subText: Đến nơi lúc 15:15
+expect.maneuver: ROUNDABOUT
+expect.action: Đi theo lối ra thứ 3
+expect.distance: 120 m
+expect.street: Lê Duẩn
+---
+# Maps 26.49 tiếng Anh · vòng xuyến (câu dựng theo cùng mẫu)
+title: 120 m · At the roundabout, take the 3rd exit onto Lê Duẩn
+expect.maneuver: ROUNDABOUT
+expect.action: Take the 3rd exit
+expect.street: Lê Duẩn
+---

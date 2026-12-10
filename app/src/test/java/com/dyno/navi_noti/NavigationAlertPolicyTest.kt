@@ -122,6 +122,27 @@ class NavigationAlertPolicyTest {
         assertFalse(policy.shouldAlert(step(ManeuverType.TURN_RIGHT, 10)))
     }
 
+    /// Chuỗi thật từ Maps 26.49 (Android 17): số mét biến mất khi còn khoảng 50 m trước chỗ rẽ
+    @Test
+    fun distanceDroppingNearTurnCountsAsTurnNow() {
+        settings = AlertPreset.BALANCED.settings!!.copy(cooldownSeconds = 0)
+
+        assertFalse(policy.shouldAlert(step(ManeuverType.TURN_RIGHT, 290)))
+        assertTrue(policy.shouldAlert(step(ManeuverType.TURN_RIGHT, 100)))
+        assertFalse(policy.shouldAlert(step(ManeuverType.TURN_RIGHT, 70)))
+        assertFalse(policy.shouldAlert(step(ManeuverType.TURN_RIGHT, 60)))
+        assertTrue(policy.shouldAlert(step(ManeuverType.TURN_RIGHT, null)))
+        assertFalse(policy.shouldAlert(step(ManeuverType.TURN_RIGHT, null)))
+    }
+
+    @Test
+    fun turnWithoutDistanceFarAwayDoesNotVibrate() {
+        settings = AlertPreset.BALANCED.settings!!.copy(cooldownSeconds = 0)
+
+        assertFalse(policy.shouldAlert(step(ManeuverType.TURN_LEFT, 400)))
+        assertFalse(policy.shouldAlert(step(ManeuverType.TURN_LEFT, null)))
+    }
+
     @Test
     fun quietPresetOnlyVibratesNearTurn() {
         settings = AlertPreset.QUIET.settings!!.copy(cooldownSeconds = 0)
@@ -132,7 +153,7 @@ class NavigationAlertPolicyTest {
 
     private fun step(
         maneuver: ManeuverType,
-        distance: Int,
+        distance: Int?,
         street: String? = "Test Street"
     ) = NavigationStep(
         action = maneuver.defaultActionName,
