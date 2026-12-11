@@ -1,6 +1,7 @@
 package com.dyno.navi_noti.ui
 
 import android.app.Application
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.os.Build
 import android.os.PowerManager
@@ -19,6 +20,7 @@ import com.dyno.navi_noti.data.model.NotificationStyle
 import com.dyno.navi_noti.data.model.NotificationTemplate
 import com.dyno.navi_noti.data.model.ThemeMode
 import com.dyno.navi_noti.service.GoogleMapsNotificationListenerService
+import com.dyno.navi_noti.service.NavigationNotificationManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +57,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isPostNotificationGranted = MutableStateFlow(true)
     val isPostNotificationGranted: StateFlow<Boolean> = _isPostNotificationGranted.asStateFlow()
 
+    private val _isChannelAlerting = MutableStateFlow(true)
+    /// Kênh chỉ đường chưa bị tắt hay hạ xuống im lặng; nếu có, đồng hồ không rung dù app vẫn đăng thông báo
+    val isChannelAlerting: StateFlow<Boolean> = _isChannelAlerting.asStateFlow()
+
     private val _isBatteryUnrestricted = MutableStateFlow(true)
     /// App đã được miễn tối ưu pin; nếu chưa, hệ thống/OEM dễ tắt listener giữa chuyến
     val isBatteryUnrestricted: StateFlow<Boolean> = _isBatteryUnrestricted.asStateFlow()
@@ -87,7 +93,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
     )
 
-    /// Kiểm tra quyền đọc thông báo, quyền đăng thông báo và trạng thái tối ưu pin
+    /// Kiểm tra quyền đọc thông báo, quyền đăng thông báo, mức kênh chỉ đường và trạng thái tối ưu pin
     fun checkPermission() {
         val context = getApplication<Application>()
         val component = ComponentName(context, GoogleMapsNotificationListenerService::class.java)
@@ -96,7 +102,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ComponentName.unflattenFromString(it)?.packageName == context.packageName
         } == true
         _isNotificationListenerGranted.value = isGranted
-        _isPostNotificationGranted.value = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val notificationManager = NotificationManagerCompat.from(context)
+        _isPostNotificationGranted.value = notificationManager.areNotificationsEnabled()
+        // Chưa có kênh (chưa tạo) thì coi là ổn: kênh luôn được tạo với IMPORTANCE_HIGH
+        val importance = notificationManager
+            .getNotificationChannel(NavigationNotificationManager.CHANNEL_ID)?.importance
+        _isChannelAlerting.value = importance == null || importance >= NotificationManager.IMPORTANCE_DEFAULT
         _isBatteryUnrestricted.value = context.getSystemService(PowerManager::class.java)
             ?.isIgnoringBatteryOptimizations(context.packageName) != false
 

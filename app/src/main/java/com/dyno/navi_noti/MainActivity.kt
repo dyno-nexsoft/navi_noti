@@ -42,7 +42,9 @@ class MainActivity : ComponentActivity() {
         // Activity được tạo lại khi người dùng đổi "Ngôn ngữ ứng dụng" trong Cài đặt hệ thống
         appContainer.syncAppLanguageFromSystem()
         enableEdgeToEdge()
-        requestNotificationPermissionIfNeeded()
+        // Chỉ hỏi khi mở app thật sự; Activity tạo lại (xoay/gập máy, đổi theme/ngôn ngữ) không hỏi lại,
+        // tránh người dùng vừa từ chối một lần đã bị hỏi tiếp và quyền bị khóa vĩnh viễn ngoài ý muốn
+        if (savedInstanceState == null) requestNotificationPermissionIfNeeded()
 
         setContent {
             val themeMode by viewModel.themeMode.collectAsState()

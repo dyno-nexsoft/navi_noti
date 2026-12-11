@@ -137,6 +137,10 @@ Bấm Đồng ý để mở Cài đặt và bật Navi Noti.</string>
     <string name="setup_background_title">Chạy nền ổn định</string>
     <string name="setup_background_desc">Nên bật: tránh điện thoại tự đóng Navi Noti giữa chuyến.</string>
     <string name="setup_background_more">Hướng dẫn theo dòng máy</string>
+    <string name="setup_channel_title">Cảnh báo trên đồng hồ đang bị tắt tiếng</string>
+    <string name="setup_channel_desc">Kênh \"Chỉ đường trên đồng hồ\" đang tắt hoặc để Im lặng nên đồng hồ không rung. Hãy chuyển về Cảnh báo.</string>
+    <string name="setup_oem_title">Thêm một bước cho dòng máy này</string>
+    <string name="setup_listener_unavailable">Không mở được cài đặt Truy cập thông báo. Một số máy (như Android Go) không hỗ trợ; hãy tìm trong Cài đặt › Ứng dụng › Quyền truy cập đặc biệt.</string>
     <string name="oem_hint_generic">Cài đặt › Ứng dụng › Navi Noti › Pin: chọn Không hạn chế.</string>
     <string name="oem_hint_xiaomi">Xiaomi: Cài đặt › Ứng dụng › Navi Noti › Tiết kiệm pin: Không giới hạn, và bật Tự khởi chạy.</string>
     <string name="oem_hint_samsung">Samsung: Cài đặt › Pin › Giới hạn sử dụng nền › Ứng dụng không bao giờ ngủ: thêm Navi Noti.</string>
