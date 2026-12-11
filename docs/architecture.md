@@ -16,11 +16,16 @@ Tài liệu này mô tả chi tiết kiến trúc, luồng xử lý và các quy
    - **Tiêu đề**: Hiển thị hành động kế tiếp ngắn gọn (*Rẽ trái*, *Rẽ phải*, *Đi theo lối ra thứ 2*, *Đã đến nơi*).
    - **Nội dung**: Ghép khoảng cách, hành động và tên đường đích nếu notification cung cấp (*Còn 30 m · Rẽ trái vào Đường Nguyễn Huệ*). Không để tên đường cũ tồn đọng.
 2. **Cơ chế rung / thông báo thông minh**:
-   - Cập nhật nội dung ngay ở bước đầu tiên; các thay đổi khoảng cách/hướng dẫn giữa các mốc được cập nhật im lặng.
-   - Chỉ phát cảnh báo tại các mốc quyết định (~100m, ~30m), khi chuyển bước tới điểm rẽ và khi đến đích.
-   - Các cập nhật khoảng cách giữa chừng được phát hành dạng thầm lặng (`setOnlyAlertOnce(true)`) để cập nhật số liệu trên màn hình đồng hồ mà không kích hoạt rung liên tục.
+   - Mọi cập nhật đều đăng lại cùng một notification; chỉ các mốc do `NavigationAlertPolicy` chọn mới rung (mặc định ~100 m, ~30 m và khi đến nơi; rung ở điểm rẽ là tuỳ chọn).
+   - Cập nhật giữa các mốc dùng `setSilent(true)` để số liệu trên đồng hồ vẫn đổi mà không rung. Không dùng `setOnlyAlertOnce(true)`: notification luôn đang hiển thị với cùng ID nên cờ này sẽ chặn cả các lần rung ở mốc.
+   - Nút "Im lặng chuyến này" trên notification tắt rung tới hết chuyến nhưng vẫn cập nhật nội dung.
 3. **Quản lý vòng đời chặt chẽ**:
-   - Tự động hủy thông báo ngay khi người dùng dừng điều hướng hoặc đến nơi.
+   - Google Maps gỡ notification dẫn đường thì Navi Noti gỡ luôn notification của mình; tin cảnh báo (tắc đường, ngập…) của Maps không làm kết thúc chuyến.
+   - Người dùng vuốt xoá notification khi chuyến vẫn đang chạy thì app đăng lại ở chế độ im lặng.
+   - Sau khi nhận "đã đến nơi", các bước Maps gửi muộn bị bỏ qua cho tới khi chuyến kết thúc.
+
+### Cách notification tới đồng hồ
+Navi Noti không giao tiếp trực tiếp với đồng hồ. App đăng một notification thường trên điện thoại; ứng dụng đồng hành của đồng hồ (Wear OS, Galaxy Wearable, Zepp, Mi Fitness…) chuyển tiếp nó như mọi notification khác. Vì vậy mọi tuỳ chỉnh (nội dung ngắn, icon mũi tên, thời điểm rung) đều nằm ở notification trên điện thoại.
 
 ---
 
@@ -82,9 +87,19 @@ Tài liệu này mô tả chi tiết kiến trúc, luồng xử lý và các quy
 - Nếu cần dữ liệu maneuver đầy đủ và ổn định, hướng thay thế là dùng Navigation SDK để xây dựng trải nghiệm điều hướng trong Navi Noti. SDK này không đọc được phiên điều hướng đang chạy trong ứng dụng Google Maps và đòi hỏi thay đổi kiến trúc, API key/billing cùng việc tuân thủ điều khoản Google.
 
 ### B. `NavigationNotificationManager`
-- Khởi tạo Notification Channel với `NotificationManager.IMPORTANCE_HIGH` và `VISIBILITY_PUBLIC`.
-- Sử dụng ID thông báo cố định (`NOTIFICATION_ID = 1001`) để chỉ duy trì 1 thông báo duy nhất.
-- Hỗ trợ xuất bản thông báo song ngữ theo ngôn ngữ cấu hình qua `step.formatTitle(context)` và `step.formatContent(context)`.
+- Channel `navi_noti_watch_channel` với `IMPORTANCE_HIGH`, bật rung, `VISIBILITY_PUBLIC`.
+- ID cố định (`NOTIFICATION_ID = 1001`) để chỉ duy trì một notification; notification là `ongoing`, category `navigation`, có nút "Im lặng chuyến này" (`MuteTripReceiver`).
+- Nội dung do `NotificationFormatter` tạo theo kiểu hiển thị người dùng chọn (`DETAILED`, `ARROW`, `COMPACT`, hoặc `CUSTOM` với mẫu dùng các biến `{arrow} {action} {distance} {street}`) và theo ngôn ngữ app; ETA đặt vào sub text nếu bật "Hiện giờ đến (ETA)".
+- Mũi tên gốc của Google Maps được dùng làm large icon. Một cập nhật không cần rung, cùng bước và cùng mũi tên với lần trước thì không đăng lại.
+- `restoreNotification` đăng lại im lặng khi người dùng vuốt xoá; `dismissNotification` gỡ notification và reset alert policy khi chuyến kết thúc.
+
+### B2. `NavigationAlertPolicy` và mức rung
+- Mỗi chỗ rẽ có các mốc: **FAR** (~100 m), **NEAR** (~30 m), **TURN_POINT** (Maps chuyển sang bước kế tiếp) và **ARRIVAL**. Mỗi mốc chỉ rung một lần; mốc bị tắt hoặc rơi vào khoảng nghỉ vẫn được đánh dấu để không rung bù.
+- Dự đoán theo tốc độ: nếu lần cập nhật kế tiếp sẽ vượt qua mốc (xe chạy nhanh, Maps nhảy từ 60 m xuống 0 m) thì rung ngay; quãng dự đoán tối đa 60 m. Maps 26.49 bỏ số mét khi còn ~50 m, nên mất khoảng cách sau khi đã dưới 100 m được coi là mốc NEAR.
+- Một cập nhật chạm nhiều mốc chỉ rung một lần. Khoảng nghỉ (`cooldownSeconds`) chỉ chặn FAR và TURN_POINT; NEAR và ARRIVAL luôn rung.
+- `turnsOnly`: chỉ rung cho bước có rẽ hoặc đến nơi; bước đi thẳng cập nhật im lặng.
+- Mức soạn sẵn (`AlertPreset`): **Ít** (~30 m và đến nơi, nghỉ 15 s), **Cân bằng** (mặc định: ~100 m, ~30 m, đến nơi, nghỉ 8 s), **Đầy đủ** (thêm điểm rẽ, rung cả bước đi thẳng, không nghỉ) và **Tuỳ chỉnh**.
+- Policy vẫn chạy khi chuyến đang im lặng để các mốc đã qua không rung bù lúc bật lại.
 
 ### C. `SampleJourneySimulator`
 - Cung cấp kịch bản 9 bước mẫu từ điểm xuất phát, qua các khúc rẽ, lối ra thứ 2 có tên đường đích, cập nhật cự ly, trạng thái chờ và hoàn thành hành trình.
@@ -98,6 +113,13 @@ Tài liệu này mô tả chi tiết kiến trúc, luồng xử lý và các quy
 - Trước khi mở cài đặt Truy cập thông báo, app hiện hộp thoại công bố (dữ liệu nào, dùng thế nào, không gửi đi đâu); chỉ nút Đồng ý mới mở cài đặt.
 - Chính sách quyền riêng tư: `docs/privacy-policy.md`, có liên kết trong app.
 - Hướng dẫn tắt tối ưu pin theo hãng (Xiaomi, Samsung, OPPO/realme/OnePlus, Huawei/Honor) và liên kết dontkillmyapp.com. Không dùng quyền `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` vì bị Play giới hạn.
+
+### E2. Kiểm tra quyền và thiết lập (`MainViewModel.checkPermission`, `SetupCard`)
+- Chạy khi tạo ViewModel và mỗi lần `onResume`, nên quyền cấp hoặc thu hồi trong Cài đặt được cập nhật ngay khi quay lại app. Quyền đã cấp thì không bao giờ hỏi lại.
+- **Truy cập thông báo**: không tự hỏi; chỉ mở khi người dùng bấm, qua hộp thoại công bố. Android 11+ mở thẳng công tắc của app (`ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS`), rồi tới danh sách chung; máy không có màn hình này (vd Android Go) thì hiện Toast hướng dẫn. Đã cấp mà listener không kết nối sau 4 giây thì card báo "bị hệ thống tắt" và app gọi `requestRebind`.
+- **POST_NOTIFICATIONS** (Android 13+): chỉ xin khi `savedInstanceState == null` (lần mở đầu tiên), không xin lại khi xoay, gập máy hay đổi theme/ngôn ngữ.
+- **Kênh đồng hồ**: kênh bị tắt hoặc thấp hơn `IMPORTANCE_DEFAULT` (im lặng) thì card không còn "Sẵn sàng" và có nút mở thẳng cài đặt kênh.
+- **Tối ưu pin**: chỉ là khuyến nghị, không tính vào "Sẵn sàng". Trên các hãng có cài đặt chạy nền riêng mà Android không đọc được (Autostart, ứng dụng ngủ…), dòng hướng dẫn theo hãng vẫn hiện sau khi đã tắt tối ưu pin.
 - Ngôn ngữ app đồng bộ với "Ngôn ngữ ứng dụng" của hệ thống (Android 13+, `locales_config.xml`).
 - Sao lưu chỉ gồm cài đặt và icon đã học, không gồm trạng thái chuyến đi.
 
@@ -105,4 +127,6 @@ Tài liệu này mô tả chi tiết kiến trúc, luồng xử lý và các quy
 - Hỗ trợ 3 chế độ giao diện: **Hệ thống (System Default)**, **Sáng (Light)**, **Tối (Dark)**.
 - Hỗ trợ 3 lựa chọn ngôn ngữ: **Hệ thống (System Default)**, **Tiếng Việt**, **English**.
 - Tự động lưu cấu hình qua `PreferencesManager`.
-- Mỗi file giao diện tuân thủ giới hạn tối đa 200–250 dòng và hàm tối đa 30–50 dòng.
+- Bố cục theo độ rộng: 1 cột dưới 600 dp, 2 cột từ 600 dp, 3 cột từ 1040 dp. Card được chia cố định vào từng cột để các cột gần bằng nhau và không nhảy cột khi card đổi chiều cao. Máy gập có bản lề chia màn luôn dùng 2 cột, khoảng cách giữa hai cột nới đúng bằng bản lề.
+- Card Hành trình chuyển sang dạng gọn khi cột hẹp hơn 320 dp hoặc màn hình thấp (nằm ngang).
+- Hướng dẫn chung: giữ file giao diện khoảng 200–250 dòng và hàm 30–50 dòng (hiện `JourneyCard.kt`, `HomeScreen.kt` và `SettingsCard.kt` dài hơn mức này).
