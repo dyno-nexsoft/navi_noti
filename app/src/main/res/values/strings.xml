@@ -137,6 +137,10 @@ Tap Agree to open Settings and turn on Navi Noti.</string>
     <string name="setup_background_title">Run reliably in the background</string>
     <string name="setup_background_desc">Recommended: stops the phone from closing Navi Noti mid-trip.</string>
     <string name="setup_background_more">Phone-specific guide</string>
+    <string name="setup_channel_title">Watch alerts are silenced</string>
+    <string name="setup_channel_desc">The \"Navigation on Watch\" channel is off or set to Silent, so your watch won\'t vibrate. Set it to Alerting.</string>
+    <string name="setup_oem_title">One more step on this phone</string>
+    <string name="setup_listener_unavailable">Couldn\'t open Notification access settings. Some phones (such as Android Go) don\'t support it; look in Settings › Apps › Special app access.</string>
     <string name="oem_hint_generic">Settings › Apps › Navi Noti › Battery: set to Unrestricted.</string>
     <string name="oem_hint_xiaomi">Xiaomi: Settings › Apps › Navi Noti › Battery saver: No restrictions, and turn on Autostart.</string>
     <string name="oem_hint_samsung">Samsung: Settings › Battery › Background usage limits › Never sleeping apps: add Navi Noti.</string>

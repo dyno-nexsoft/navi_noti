@@ -1,5 +1,6 @@
 package com.dyno.navi_noti.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ fun HomeScreen(
     val isSimulatorRunning by viewModel.isSimulatorRunning.collectAsState()
     val isListenerGranted by viewModel.isNotificationListenerGranted.collectAsState()
     val isPostGranted by viewModel.isPostNotificationGranted.collectAsState()
+    val isChannelAlerting by viewModel.isChannelAlerting.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
     val notificationStyle by viewModel.notificationStyle.collectAsState()
@@ -69,13 +71,20 @@ fun HomeScreen(
     val diagnosticsCount by viewModel.diagnosticsCount.collectAsState()
     val context = LocalContext.current
     var showDisclosure by remember { mutableStateOf(false) }
+    // Máy không có cài đặt Truy cập thông báo (vd Android Go): báo thay vì để nút bấm không phản hồi.
+    val listenerUnavailableMessage = stringResource(R.string.setup_listener_unavailable)
+    val openListenerAccess = {
+        if (!context.openListenerSettings()) {
+            Toast.makeText(context, listenerUnavailableMessage, Toast.LENGTH_LONG).show()
+        }
+    }
     val isListenerStalled = rememberListenerStalled(isListenerGranted, isServiceConnected)
 
     if (showDisclosure) {
         ListenerDisclosureDialog(
             onAccept = {
                 showDisclosure = false
-                context.openListenerSettings()
+                openListenerAccess()
             },
             onDecline = { showDisclosure = false }
         )
@@ -95,17 +104,30 @@ fun HomeScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.TopCenter
             ) {
-                val wideLayout = maxWidth >= 600.dp
+                // 1 cột trên điện thoại dọc, 2 cột từ 600 dp, 3 cột trên màn rất rộng. Máy gập có bản lề
+                // chia màn thì luôn 2 cột để mỗi nửa màn là một cột, không có card nào nằm đè lên bản lề
+                val columnCount = when {
+                    maxWidth < TWO_COLUMN_MIN_WIDTH -> 1
+                    hingeWidth != null || maxWidth < THREE_COLUMN_MIN_WIDTH -> 2
+                    else -> 3
+                }
                 // Điện thoại nhỏ (dưới 360 dp) hoặc màn thấp (nằm ngang): thu gọn khoảng cách và kích thước
                 val narrow = maxWidth < 360.dp
-                val compactCards = narrow || compactHeight
+                val horizontalPadding = if (narrow || compactHeight) 12.dp else 20.dp
                 val spacing = if (compactHeight) 12.dp else 16.dp
+                val columnGap = if (columnCount == 2 && hingeWidth != null) hingeWidth + spacing else spacing
+                val contentWidth = minOf(maxWidth, if (columnCount > 1) 1200.dp else 680.dp) - horizontalPadding * 2
+                val columnWidth = (contentWidth - columnGap * (columnCount - 1)) / columnCount
+                // Xét theo độ rộng cột chứ không theo cả màn: 2 cột trên màn 600 dp chỉ còn ~270 dp mỗi cột
+                val compactCards = narrow || compactHeight || columnWidth < COMPACT_COLUMN_WIDTH
                 val localizedContext = context.withAppLanguage(appLanguage)
                 val setupStatus = SetupStatus(
                     isListenerGranted = isListenerGranted,
                     isPostGranted = isPostGranted,
+                    isChannelAlerting = isChannelAlerting,
                     isListenerStalled = isListenerStalled,
-                    isBatteryUnrestricted = isBatteryUnrestricted
+                    isBatteryUnrestricted = isBatteryUnrestricted,
+                    hasOemBackgroundSettings = hasOemBackgroundSettings()
                 )
                 val setupReady = setupStatus.ready
 
@@ -131,9 +153,10 @@ fun HomeScreen(
                         actions = SetupActions(
                             // Đã cấp quyền (chỉ cần bật lại) thì không cần công bố lại
                             onRequestListenerAccess = {
-                                if (isListenerGranted) context.openListenerSettings() else showDisclosure = true
+                                if (isListenerGranted) openListenerAccess() else showDisclosure = true
                             },
                             onOpenNotificationSettings = { context.openAppNotificationSettings() },
+                            onOpenChannelSettings = { context.openNavigationChannelSettings() },
                             onOpenBatterySettings = { context.openBatterySettings() },
                             onOpenBackgroundGuide = { context.openUrl(backgroundGuideUrl()) }
                         ),
@@ -181,27 +204,34 @@ fun HomeScreen(
                         }
                     )
                 }
-                val secondary = listOf(alerts, settings, { GuideCard() }, diagnostics)
+                val guide: @Composable () -> Unit = { GuideCard() }
+
+                // Chia cố định theo chiều cao ước lượng để các cột gần bằng nhau. Không tự xếp vào cột
+                // thấp nhất (kiểu staggered grid) vì card đổi chiều cao khi bật Tùy chỉnh sẽ nhảy cột
+                val columns: List<List<@Composable () -> Unit>> = when (columnCount) {
+                    1 -> listOf(primary + listOf(alerts, settings, guide, diagnostics))
+                    2 -> listOf(primary + alerts, listOf(settings, guide, diagnostics))
+                    else -> listOf(primary, listOf(alerts, settings), listOf(guide, diagnostics))
+                }
 
                 Column(
                     modifier = Modifier
-                        .widthIn(max = if (wideLayout) 1200.dp else 680.dp)
+                        .widthIn(max = if (columnCount > 1) 1200.dp else 680.dp)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = if (compactCards) 12.dp else 20.dp, vertical = 8.dp),
+                        .padding(horizontal = horizontalPadding, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(spacing)
                 ) {
-                    if (wideLayout) {
+                    if (columnCount == 1) {
+                        columns.single().forEach { it() }
+                    } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(hingeWidth?.plus(spacing) ?: spacing),
+                            horizontalArrangement = Arrangement.spacedBy(columnGap),
                             verticalAlignment = Alignment.Top
                         ) {
-                            CardColumn(primary, spacing, Modifier.weight(1f))
-                            CardColumn(secondary, spacing, Modifier.weight(1f))
+                            columns.forEach { CardColumn(it, spacing, Modifier.weight(1f)) }
                         }
-                    } else {
-                        (primary + secondary).forEach { it() }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -242,3 +272,9 @@ private fun CardColumn(cards: List<@Composable () -> Unit>, spacing: Dp, modifie
         cards.forEach { it() }
     }
 }
+
+private val TWO_COLUMN_MIN_WIDTH = 600.dp
+/// Từ đây mỗi cột trong 3 cột còn khoảng 320 dp trở lên
+private val THREE_COLUMN_MIN_WIDTH = 1040.dp
+/// Cột hẹp hơn mức này thì card Hành trình dùng icon và chữ nhỏ hơn
+private val COMPACT_COLUMN_WIDTH = 320.dp

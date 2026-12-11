@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,16 +32,22 @@ import com.dyno.navi_noti.R
 data class SetupStatus(
     val isListenerGranted: Boolean,
     val isPostGranted: Boolean,
+    /// Kênh chỉ đường còn bật và đủ mức rung; người dùng có thể tắt riêng kênh dù app vẫn được đăng thông báo
+    val isChannelAlerting: Boolean,
     /// Đã cấp quyền nhưng listener không chạy một lúc (bị hệ thống/OEM tắt)
     val isListenerStalled: Boolean,
-    val isBatteryUnrestricted: Boolean
+    val isBatteryUnrestricted: Boolean,
+    /// Hãng có cài đặt chạy nền riêng mà API Android không kiểm tra được (Tự khởi chạy, Ứng dụng ngủ...)
+    val hasOemBackgroundSettings: Boolean
 ) {
-    val ready: Boolean get() = isListenerGranted && isPostGranted && !isListenerStalled
+    val ready: Boolean
+        get() = isListenerGranted && isPostGranted && isChannelAlerting && !isListenerStalled
 }
 
 data class SetupActions(
     val onRequestListenerAccess: () -> Unit,
     val onOpenNotificationSettings: () -> Unit,
+    val onOpenChannelSettings: () -> Unit,
     val onOpenBatterySettings: () -> Unit,
     val onOpenBackgroundGuide: () -> Unit
 )
@@ -65,8 +72,10 @@ fun SetupCard(status: SetupStatus, actions: SetupActions, oemHint: String) {
             } else {
                 RequiredRows(status, actions)
             }
-            if (!status.isBatteryUnrestricted) {
-                BackgroundRow(oemHint, actions)
+            when {
+                !status.isBatteryUnrestricted -> BackgroundRow(oemHint, actions)
+                // Đã miễn tối ưu pin nhưng hãng còn công tắc riêng không đọc được: vẫn nhắc, không tính vào ready
+                status.hasOemBackgroundSettings -> OemBackgroundRow(oemHint, actions)
             }
         }
     }
@@ -101,6 +110,15 @@ private fun RequiredRows(status: SetupStatus, actions: SetupActions) {
         description = stringResource(R.string.setup_post_desc),
         onAction = actions.onOpenNotificationSettings
     )
+    // Chỉ có ý nghĩa khi đã được đăng thông báo; nếu chưa, hàng trên đã hướng dẫn trước
+    if (status.isPostGranted && !status.isChannelAlerting) {
+        SetupRow(
+            done = false,
+            title = stringResource(R.string.setup_channel_title),
+            description = stringResource(R.string.setup_channel_desc),
+            onAction = actions.onOpenChannelSettings
+        )
+    }
 }
 
 @Composable
@@ -111,6 +129,20 @@ private fun BackgroundRow(oemHint: String, actions: SetupActions) {
         title = stringResource(R.string.setup_background_title),
         description = stringResource(R.string.setup_background_desc) + "\n" + oemHint,
         onAction = actions.onOpenBatterySettings,
+        secondary = true
+    )
+    TextButton(onClick = actions.onOpenBackgroundGuide) {
+        Text(stringResource(R.string.setup_background_more))
+    }
+}
+
+@Composable
+private fun OemBackgroundRow(oemHint: String, actions: SetupActions) {
+    SetupRow(
+        done = false,
+        icon = Icons.Outlined.Info,
+        title = stringResource(R.string.setup_oem_title),
+        description = oemHint,
         secondary = true
     )
     TextButton(onClick = actions.onOpenBackgroundGuide) {
